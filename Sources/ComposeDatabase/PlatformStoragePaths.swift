@@ -10,12 +10,42 @@ public enum DatabaseRole: String, Sendable {
     case index
 }
 
+/// Why there is no place for a database.
+public enum StoragePathError: Error, Equatable, CustomStringConvertible {
+    case missingEnvironmentVariable(String)
+    /// Android, and nobody has said where the app's database folder is.
+    case noAndroidDatabaseDirectory
+
+    public var description: String {
+        switch self {
+        case .missingEnvironmentVariable(let name): return "The environment variable \(name) is not set"
+        case .noAndroidDatabaseDirectory:
+            return "No Android database folder. MetalCompose's Android host sets it when a ComposeView starts; "
+                + "code that runs before that, or without one, passes androidDatabaseDir (Context.getDatabasePath)"
+        }
+    }
+}
+
 /// Cross-platform resolution of database file locations:
-/// Apple (Application Support), Android (supplied dir or temp fallback),
+/// Apple (Application Support), Android (the app's database folder),
 /// Linux (XDG data/state dirs), Windows (`%LOCALAPPDATA%`).
 public enum PlatformStoragePaths {
-    enum StoragePathError: Error {
-        case missingEnvironmentVariable(String)
+    /// Android's folder: `supplied` if given, else what MetalCompose's host put in the environment. Caches go to the
+    /// folder that is left out of backups. Never a temporary folder, which the system empties.
+    static func androidDirectory(supplied: String?, environment: [String: String], role: DatabaseRole) throws -> String {
+        if let supplied { return supplied }
+        if role == .cache, let directory = environment["COMPOSE_NOBACKUP_DIR"], !directory.isEmpty { return directory }
+        if let directory = environment["COMPOSE_DATABASE_DIR"], !directory.isEmpty { return directory }
+        throw StoragePathError.noAndroidDatabaseDirectory
+    }
+
+    /// Linux: XDG_DATA_HOME, or XDG_STATE_HOME for index and Rex Terminal state. As the XDG rules say, a value that is
+    /// not an absolute path counts as unset.
+    static func xdgDirectory(appName: String, environment: [String: String], home: String, state: Bool) -> String {
+        let key = state ? "XDG_STATE_HOME" : "XDG_DATA_HOME"
+        let set = environment[key].flatMap { $0.hasPrefix("/") ? $0 : nil }
+        let root = set ?? home + (state ? "/.local/state" : "/.local/share")
+        return root + "/" + appName
     }
 
     /// Resolves and creates (if needed) the directory for `appName`, returning
@@ -30,12 +60,8 @@ public enum PlatformStoragePaths {
         let directory: URL
 
         #if os(Android)
-        if let androidDatabaseDir {
-            directory = androidDatabaseDir
-        } else {
-            directory = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-                .appendingPathComponent(appName, isDirectory: true)
-        }
+        let path = try androidDirectory(supplied: androidDatabaseDir?.path, environment: ProcessInfo.processInfo.environment, role: role)
+        directory = URL(fileURLWithPath: path, isDirectory: true)
         #elseif os(Windows)
         guard let localAppData = ProcessInfo.processInfo.environment["LOCALAPPDATA"] else {
             throw StoragePathError.missingEnvironmentVariable("LOCALAPPDATA")
@@ -52,15 +78,9 @@ public enum PlatformStoragePaths {
         )
         directory = applicationSupport.appendingPathComponent(appName, isDirectory: true)
         #else
-        // Linux: XDG_DATA_HOME (or XDG_STATE_HOME for index / Rex Terminal state).
-        let environment = ProcessInfo.processInfo.environment
-        let useStateDirectory = (role == .index) || isRexTerminal
-        let xdgKey = useStateDirectory ? "XDG_STATE_HOME" : "XDG_DATA_HOME"
-        let homeFallback = useStateDirectory ? ".local/state" : ".local/share"
-        let root = environment[xdgKey]
-            ?? (NSHomeDirectory() as NSString).appendingPathComponent(homeFallback)
-        directory = URL(fileURLWithPath: root, isDirectory: true)
-            .appendingPathComponent(appName, isDirectory: true)
+        let path = xdgDirectory(appName: appName, environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(),
+                                state: role == .index || isRexTerminal)
+        directory = URL(fileURLWithPath: path, isDirectory: true)
         #endif
         #endif
 

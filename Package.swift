@@ -1,8 +1,11 @@
 // swift-tools-version:6.1
 import PackageDescription
 
+// Where MetalCompose is: next to this package, or where METALCOMPOSE_PATH says.
+let metalCompose = Context.environment["METALCOMPOSE_PATH"] ?? "../MetalCompose/MetalCompose"
+
 let androidLinkerSettings: [LinkerSetting] = [
-    .unsafeFlags(["-Wl,-z,max-page-size=16384"], .when(platforms: [.android])),
+    .unsafeFlags(["-Xlinker", "-z", "-Xlinker", "max-page-size=16384"], .when(platforms: [.android])),
 ]
 
 let package = Package(
@@ -17,9 +20,21 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.10.0"),
-        .package(path: "../MetalCompose/MetalCompose"),
+        .package(path: metalCompose),
     ],
     targets: [
+        // SQLite itself, for Android only (see Sources/CSQLite/LICENSE.md). With Android/compose-android.flags.
+        .target(
+            name: "CSQLite",
+            exclude: ["LICENSE.md", "sqlite"],
+            cSettings: [
+                .define("SQLITE_ENABLE_FTS5"),
+                .define("SQLITE_ENABLE_SNAPSHOT"),
+                .define("SQLITE_ENABLE_COLUMN_METADATA"),
+                .define("SQLITE_DEFAULT_MEMSTATUS", to: "0"),
+                .define("SQLITE_DEFAULT_WAL_SYNCHRONOUS", to: "1"),
+            ]
+        ),
         // C shim exposing sqlite3_table_column_metadata and standard sqlite3 APIs to host codegen.
         .target(
             name: "CSQLiteMetadata",
@@ -34,6 +49,7 @@ let package = Package(
             name: "ComposeDatabase",
             dependencies: [
                 .product(name: "GRDB", package: "GRDB.swift"),
+                .target(name: "CSQLite", condition: .when(platforms: [.android])),
             ],
             linkerSettings: androidLinkerSettings
         ),

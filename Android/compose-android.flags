@@ -1,0 +1,13 @@
+# Added to `swift build` by compose-android (the line "flags=" in the app's compose.properties), one argument a line.
+# GRDB's GRDBSQLite module includes <sqlite3.h> and asks to link "sqlite3". Android has neither for apps: the header
+# comes from CSQLite, and the code is CSQLite's object file, so nothing is linked by name. GRDB is used as released.
+-Xcc
+-I{dir}/../Sources/CSQLite/sqlite
+-Xswiftc
+-Xfrontend
+-Xswiftc
+-disable-autolink-library
+-Xswiftc
+-Xfrontend
+-Xswiftc
+sqlite3
