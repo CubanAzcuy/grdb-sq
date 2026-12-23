@@ -20,7 +20,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.10.0"),
-        .package(path: metalCompose),
+        .package(name: "MetalCompose", path: metalCompose),
     ],
     targets: [
         // SQLite itself, for Android only (see Sources/CSQLite/LICENSE.md). With Android/compose-android.flags.
