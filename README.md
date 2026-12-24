@@ -50,6 +50,17 @@ Add the products and the build plugin to the target that has the `.sq` files:
         plugins: [.plugin(name: "SQLCodegenPlugin", package: "grdb-sq")])
 ```
 
+GRDB comes along by itself; you don't add its package. In files that open transactions or name GRDB's types, import it too:
+
+```swift
+import GRDB
+import SwiftMultiplatformDatabase
+
+try await db.userWriter.write { db in try MediaQueries.touch(id: id).execute(db) }
+```
+
+GRDB has a `Row` and a `Column` of its own, as the UI does, so this package doesn't import it for you. Keep queries out of the files with your screens.
+
 | File | What it holds |
 |---|---|
 | `.sq`, `.sql` | Tables and named queries. A mistake in the SQL stops the build |
