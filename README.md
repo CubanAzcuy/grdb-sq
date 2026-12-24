@@ -66,15 +66,16 @@ Add the products and the build plugin to the target that has the `.sq` files:
 
 ## Platforms
 
-- **Android** has no SQLite for apps, so this package brings SQLite 3.55.0. `compose-android` finds the compiler flags this needs by itself.
+- **Android** has no SQLite for apps, so this package brings SQLite 3.55.0. `swift-multiplatform android` finds the compiler flags this needs by itself.
 - **Encryption** with SQLCipher is planned, not built: [docs/SQLCIPHER.md](docs/SQLCIPHER.md).
 
 ## Build and test
 
-The package looks for the core library in `../swift-multiplatform`, or where `SWIFT_MULTIPLATFORM_PATH` says.
+To work on several of these repos at once, put them side by side under their own names and set `SWIFT_MULTIPLATFORM_LOCAL` to that folder. Without it the
+neighbours come from GitHub.
 
 ```
-SWIFT_MULTIPLATFORM_PATH=/path/to/swift-multiplatform swift test
+swift test
 ```
 
 ## Thanks
