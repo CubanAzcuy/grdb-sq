@@ -1,8 +1,10 @@
 // swift-tools-version:6.1
 import PackageDescription
 
-// Where SwiftMultiplatform is: next to this package, or where SWIFT_MULTIPLATFORM_PATH says.
-let swiftMultiplatform = Context.environment["SWIFT_MULTIPLATFORM_PATH"] ?? "../swift-multiplatform"
+// The neighbours come from GitHub, or from the folder SWIFT_MULTIPLATFORM_LOCAL, where each has its repo's name.
+func library(_ repo: String) -> Package.Dependency {
+    Context.environment["SWIFT_MULTIPLATFORM_LOCAL"].map { .package(path: "\($0)/\(repo)") } ?? .package(url: "https://github.com/CubanAzcuy/\(repo).git", branch: "main")
+}
 
 let androidLinkerSettings: [LinkerSetting] = [
     .unsafeFlags(["-Xlinker", "-z", "-Xlinker", "max-page-size=16384"], .when(platforms: [.android])),
@@ -20,7 +22,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.10.0"),
-        .package(name: "SwiftMultiplatform", path: swiftMultiplatform),
+        library("swift-multiplatform"),
     ],
     targets: [
         // SQLite itself, for Android only (see Sources/CSQLite/LICENSE.md). With Android/compose-android.flags.
@@ -60,7 +62,7 @@ let package = Package(
             dependencies: [
                 "SwiftMultiplatformDatabase",
                 .product(name: "GRDB", package: "GRDB.swift"),
-                .product(name: "SwiftMultiplatformRuntime", package: "SwiftMultiplatform"),
+                .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
             ],
             linkerSettings: androidLinkerSettings
         ),
@@ -101,7 +103,7 @@ let package = Package(
                 "SwiftMultiplatformDatabaseUI",
                 "SwiftMultiplatformDatabase",
                 .product(name: "GRDB", package: "GRDB.swift"),
-                .product(name: "SwiftMultiplatformRuntime", package: "SwiftMultiplatform"),
+                .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
             ]
         ),
     ],
