@@ -1,6 +1,6 @@
-# Swift Multiplatform Database
+# grdb-sq
 
-A typed SQLite database for [Swift Multiplatform](https://github.com/CubanAzcuy/swift-multiplatform) apps, on iPhone, iPad, Mac, Apple TV, Android and Linux.
+`.sq` files for [GRDB](https://github.com/groue/GRDB.swift): an extension that turns your SQL into typed Swift, for [Swift Multiplatform](https://github.com/CubanAzcuy/swift-multiplatform) apps, on iPhone, iPad, Mac, Apple TV, Android and Linux.
 You write SQL, as with SQLDelight. The build checks it and writes the Swift. [GRDB](https://github.com/groue/GRDB.swift) runs it.
 
 > [!WARNING]
@@ -38,16 +38,16 @@ The screen updates when the table changes, and shows its last rows at once when 
 ## Set up
 
 ```swift
-.package(url: "https://github.com/CubanAzcuy/swift-multiplatform-database.git", branch: "main")
+.package(url: "https://github.com/CubanAzcuy/grdb-sq.git", branch: "main")
 ```
 
 Add the products and the build plugin to the target that has the `.sq` files:
 
 ```swift
 .target(name: "AppData",
-        dependencies: [.product(name: "SwiftMultiplatformDatabase", package: "swift-multiplatform-database"),
-                       .product(name: "SwiftMultiplatformDatabaseUI", package: "swift-multiplatform-database")],
-        plugins: [.plugin(name: "SQLCodegenPlugin", package: "swift-multiplatform-database")])
+        dependencies: [.product(name: "SwiftMultiplatformDatabase", package: "grdb-sq"),
+                       .product(name: "SwiftMultiplatformDatabaseUI", package: "grdb-sq")],
+        plugins: [.plugin(name: "SQLCodegenPlugin", package: "grdb-sq")])
 ```
 
 | File | What it holds |
