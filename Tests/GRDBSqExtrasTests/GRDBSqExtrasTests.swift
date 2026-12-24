@@ -5,7 +5,7 @@ import XCTest
 
 final class GRDBSqExtrasTests: XCTestCase {
     func testDatabasePoolPragmasAndMemory() async throws {
-        let directory = freshTempDirectory("GRDBSqTests")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("GRDBSqExtras-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let pool = try makeDatabasePool(at: directory.appendingPathComponent("user.sqlite").path)

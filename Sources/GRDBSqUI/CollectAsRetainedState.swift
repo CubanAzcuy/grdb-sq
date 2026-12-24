@@ -3,7 +3,7 @@ import Dispatch
 import GRDB
 import SwiftMultiplatformRuntime
 
-/// Composable that observes `query` in `db`, keeping the latest `[Row]` in a *retained*
+/// Composable that observes `query` in `db`, keeping the latest `[Record]` in a *retained*
 /// `MutableState` and only observing while `lifecycle` is at least `.started`.
 ///
 /// The state lives in `retain(query.cacheKey, ...)`: when the call leaves the composition while the
@@ -13,18 +13,18 @@ import SwiftMultiplatformRuntime
 /// Defaults `lifecycle` to `LocalLifecycle.current`, so rows are only observed while the host is
 /// at least started (AndroidX's `collectAsStateWithLifecycle`).
 public func collectAsRetainedStateWithLifecycle<
-    Row: FetchableRecord & Equatable & Sendable,
+    Record: FetchableRecord & Equatable & Sendable,
     Scheduler: ValueObservationScheduler
 >(
-    query: SQLQuery<Row>,
+    query: SQLQuery<Record>,
     in db: any DatabaseReader,
-    initial: [Row] = [],
+    initial: [Record] = [],
     lifecycle: Lifecycle? = nil,
     scheduling: Scheduler = .async(onQueue: .main),
     file: StaticString = #fileID,
     line: UInt = #line,
     column: UInt = #column
-) -> MutableState<[Row]> {
+) -> MutableState<[Record]> {
     let cached = retain(query.cacheKey, file: file, line: line, column: column) {
         mutableStateOf(initial)
     }
@@ -48,18 +48,18 @@ public func collectAsRetainedStateWithLifecycle<
 
 /// Same as `collectAsRetainedStateWithLifecycle` for the first matching row.
 public func collectOneAsRetainedStateWithLifecycle<
-    Row: FetchableRecord & Equatable & Sendable,
+    Record: FetchableRecord & Equatable & Sendable,
     Scheduler: ValueObservationScheduler
 >(
-    query: SQLQuery<Row>,
+    query: SQLQuery<Record>,
     in db: any DatabaseReader,
-    initial: Row? = nil,
+    initial: Record? = nil,
     lifecycle: Lifecycle? = nil,
     scheduling: Scheduler = .async(onQueue: .main),
     file: StaticString = #fileID,
     line: UInt = #line,
     column: UInt = #column
-) -> MutableState<Row?> {
+) -> MutableState<Record?> {
     let cached = retain(query.cacheKey, file: file, line: line, column: column) {
         mutableStateOf(initial)
     }

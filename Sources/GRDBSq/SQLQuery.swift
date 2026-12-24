@@ -3,7 +3,7 @@ import GRDB
 
 /// A typed, reusable reactive query. `cacheKey` is deterministic (SQL +
 /// argument description) so Compose `retain` / `LaunchedEffect` can key on it.
-public struct SQLQuery<Row: FetchableRecord & Sendable>: Sendable {
+public struct SQLQuery<Record: FetchableRecord & Sendable>: Sendable {
     public let sql: String
     public let arguments: StatementArguments
     /// Deterministic key combining `sql` and the bound argument values.
@@ -16,13 +16,13 @@ public struct SQLQuery<Row: FetchableRecord & Sendable>: Sendable {
     }
 
     /// Fetches all matching rows.
-    public func fetchAll(_ db: Database) throws -> [Row] {
-        try Row.fetchAll(db, sql: sql, arguments: arguments)
+    public func fetchAll(_ db: Database) throws -> [Record] {
+        try Record.fetchAll(db, sql: sql, arguments: arguments)
     }
 
     /// Fetches the first matching row, if any.
-    public func fetchOne(_ db: Database) throws -> Row? {
-        try Row.fetchOne(db, sql: sql, arguments: arguments)
+    public func fetchOne(_ db: Database) throws -> Record? {
+        try Record.fetchOne(db, sql: sql, arguments: arguments)
     }
 
     /// Counts the matching rows without materializing them.
@@ -34,11 +34,11 @@ public struct SQLQuery<Row: FetchableRecord & Sendable>: Sendable {
     public func observeAll(
         in reader: any DatabaseReader,
         scheduling: some ValueObservationScheduler = .async(onQueue: .main)
-    ) -> GRDB.AsyncValueObservation<[Row]> {
+    ) -> GRDB.AsyncValueObservation<[Record]> {
         let sql = self.sql
         let arguments = self.arguments
         return ValueObservation
-            .tracking { db in try Row.fetchAll(db, sql: sql, arguments: arguments) }
+            .tracking { db in try Record.fetchAll(db, sql: sql, arguments: arguments) }
             .values(in: reader, scheduling: scheduling)
     }
 
@@ -46,11 +46,11 @@ public struct SQLQuery<Row: FetchableRecord & Sendable>: Sendable {
     public func observeOne(
         in reader: any DatabaseReader,
         scheduling: some ValueObservationScheduler = .async(onQueue: .main)
-    ) -> GRDB.AsyncValueObservation<Row?> {
+    ) -> GRDB.AsyncValueObservation<Record?> {
         let sql = self.sql
         let arguments = self.arguments
         return ValueObservation
-            .tracking { db in try Row.fetchOne(db, sql: sql, arguments: arguments) }
+            .tracking { db in try Record.fetchOne(db, sql: sql, arguments: arguments) }
             .values(in: reader, scheduling: scheduling)
     }
 }
