@@ -276,7 +276,7 @@ final class SQLCodegenTests: XCTestCase {
         let output = SwiftEmitter().emit(files: [file], validated: validated, migrations: [])
 
         XCTAssertTrue(output.contains("import GRDB"))
-        XCTAssertTrue(output.contains("import ComposeDatabase"))
+        XCTAssertTrue(output.contains("import SwiftMultiplatformDatabase"))
         XCTAssertTrue(output.contains("public enum MediaQueries"))
         XCTAssertTrue(output.contains("public static let schemaStatements: [String] = ["))
         XCTAssertTrue(output.contains("\"CREATE TABLE media_item (\\n"))

@@ -1,7 +1,7 @@
 # SQLCipher on Android: the plan (no code yet)
 
 Goal: `user.sqlite` encrypted at rest with a 32-byte random key that only this app on this device can unwrap
-(MetalCompose's `secure-storage-encryption-keys-disk-access` spec, section 3). `cache.sqlite` may stay plain.
+(SwiftMultiplatform's `secure-storage-encryption-keys-disk-access` spec, section 3). `cache.sqlite` may stay plain.
 
 ## Without forking GRDB
 
@@ -23,7 +23,7 @@ with; take it only if the above fails.
    LibTomCrypt compiled alongside. Expect the app to grow by about 1-2 MB (to be measured).
 4. A choice between plain and encrypted: a separate target or package setting, so apps that don't encrypt don't pay.
 5. The key: made once with `SecureRandom`, wrapped by an Android Keystore AES-GCM key, the wrapped bytes kept in
-   `noBackupFilesDir`. Reached from Swift through ComposePlatformBridge (a small Kotlin plugin). Given in
+   `noBackupFilesDir`. Reached from Swift through SwiftMultiplatformPlatformBridge (a small Kotlin plugin). Given in
    `Configuration.prepareDatabase` as the first statement: `PRAGMA key = "x'<64 hex>'"`, then
    `PRAGMA cipher_memory_security = ON` if the cost is acceptable. Never logged (the slow-query trace must skip it).
 6. Backups: the database files are left out (`android:dataExtractionRules`), since the key does not travel.

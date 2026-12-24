@@ -20,7 +20,7 @@ public enum StoragePathError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .missingEnvironmentVariable(let name): return "The environment variable \(name) is not set"
         case .noAndroidDatabaseDirectory:
-            return "No Android database folder. MetalCompose's Android host sets it when a ComposeView starts; "
+            return "No Android database folder. SwiftMultiplatform's Android host sets it when a ComposeView starts; "
                 + "code that runs before that, or without one, passes androidDatabaseDir (Context.getDatabasePath)"
         }
     }
@@ -30,7 +30,7 @@ public enum StoragePathError: Error, Equatable, CustomStringConvertible {
 /// Apple (Application Support), Android (the app's database folder),
 /// Linux (XDG data/state dirs), Windows (`%LOCALAPPDATA%`).
 public enum PlatformStoragePaths {
-    /// Android's folder: `supplied` if given, else what MetalCompose's host put in the environment. Caches go to the
+    /// Android's folder: `supplied` if given, else what SwiftMultiplatform's host put in the environment. Caches go to the
     /// folder that is left out of backups. Never a temporary folder, which the system empties.
     static func androidDirectory(supplied: String?, environment: [String: String], role: DatabaseRole) throws -> String {
         if let supplied { return supplied }

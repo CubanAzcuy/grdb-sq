@@ -1,7 +1,7 @@
-import ComposeDatabase
-import ComposeDatabaseCompose
+import SwiftMultiplatformDatabase
+import SwiftMultiplatformDatabaseUI
 import GRDB
-import MetalComposeRuntime
+import SwiftMultiplatformRuntime
 import XCTest
 
 // MARK: - Test database row

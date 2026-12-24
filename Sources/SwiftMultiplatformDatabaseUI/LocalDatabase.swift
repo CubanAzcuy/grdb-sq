@@ -1,6 +1,6 @@
-import ComposeDatabase
+import SwiftMultiplatformDatabase
 import GRDB
-import MetalComposeRuntime
+import SwiftMultiplatformRuntime
 
 /// CompositionLocals giving composables access to the app's database (AndroidX-style
 /// `LocalDatabaseReader` / `LocalDatabaseWriter`). Provide them once near the composition root.

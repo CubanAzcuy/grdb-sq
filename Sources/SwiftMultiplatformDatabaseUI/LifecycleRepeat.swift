@@ -1,6 +1,6 @@
-import MetalComposeRuntime
+import SwiftMultiplatformRuntime
 
-/// AndroidX `Lifecycle.repeatOnLifecycle` for MetalComposeRuntime's `Lifecycle`.
+/// AndroidX `Lifecycle.repeatOnLifecycle` for SwiftMultiplatformRuntime's `Lifecycle`.
 ///
 /// Runs `block` in a child task every time the lifecycle moves to (or is already at) at least
 /// `targetState`, cancelling and awaiting that child task whenever the lifecycle drops below

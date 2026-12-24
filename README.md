@@ -1,7 +1,11 @@
-# ComposeDatabase
+# Swift Multiplatform Database
 
 A typed SQLite database for [Swift Multiplatform](https://github.com/CubanAzcuy/swift-multiplatform) apps, on iPhone, iPad, Mac, Apple TV, Android and Linux.
 You write SQL, as with SQLDelight. The build checks it and writes the Swift. [GRDB](https://github.com/groue/GRDB.swift) runs it.
+
+> [!WARNING]
+> **Vibe coded and highly experimental.** Almost all of this code was written by AI, directed by one person. It is not ready for real products:
+> expect bugs, missing parts and changes that break your code without notice.
 
 `Media.sq`:
 
@@ -33,13 +37,17 @@ The screen updates when the table changes, and shows its last rows at once when 
 
 ## Set up
 
+```swift
+.package(url: "https://github.com/CubanAzcuy/swift-multiplatform-database.git", branch: "main")
+```
+
 Add the products and the build plugin to the target that has the `.sq` files:
 
 ```swift
 .target(name: "AppData",
-        dependencies: [.product(name: "ComposeDatabase", package: "ComposeDatabase"),
-                       .product(name: "ComposeDatabaseCompose", package: "ComposeDatabase")],
-        plugins: [.plugin(name: "SQLCodegenPlugin", package: "ComposeDatabase")])
+        dependencies: [.product(name: "SwiftMultiplatformDatabase", package: "swift-multiplatform-database"),
+                       .product(name: "SwiftMultiplatformDatabaseUI", package: "swift-multiplatform-database")],
+        plugins: [.plugin(name: "SQLCodegenPlugin", package: "swift-multiplatform-database")])
 ```
 
 | File | What it holds |
@@ -49,8 +57,8 @@ Add the products and the build plugin to the target that has the `.sq` files:
 
 | Product | What it is |
 |---|---|
-| `ComposeDatabase` | Opens databases, runs queries and migrations, checks integrity |
-| `ComposeDatabaseCompose` | Queries as Compose state |
+| `SwiftMultiplatformDatabase` | Opens databases, runs queries and migrations, checks integrity |
+| `SwiftMultiplatformDatabaseUI` | Queries as state for `@Composable` functions |
 | `SQLCodegenPlugin` | Turns SQL files into Swift during the build |
 
 `AppDatabase(at:)` opens two files in a folder: `user.sqlite` for what must be kept, and `cache.sqlite` for what can be loaded again.
@@ -63,8 +71,12 @@ Add the products and the build plugin to the target that has the `.sq` files:
 
 ## Build and test
 
-The package looks for the core library in `../MetalCompose/MetalCompose`, or where `METALCOMPOSE_PATH` says.
+The package looks for the core library in `../swift-multiplatform`, or where `SWIFT_MULTIPLATFORM_PATH` says.
 
 ```
-METALCOMPOSE_PATH=/path/to/MetalCompose swift test
+SWIFT_MULTIPLATFORM_PATH=/path/to/swift-multiplatform swift test
 ```
+
+## Thanks
+
+The idea of `.sq` files comes from [SQLDelight](https://github.com/sqldelight/sqldelight). [GRDB](https://github.com/groue/GRDB.swift) does the database work.

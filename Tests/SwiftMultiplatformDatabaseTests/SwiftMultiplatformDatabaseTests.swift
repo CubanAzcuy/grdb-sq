@@ -1,6 +1,6 @@
 import XCTest
 import GRDB
-@testable import ComposeDatabase
+@testable import SwiftMultiplatformDatabase
 
 struct TestRow: Codable, FetchableRecord, PersistableRecord, Equatable, Sendable {
     static let databaseTableName = "person"
@@ -57,7 +57,7 @@ final class RuntimeCoreTests: XCTestCase {
     // MARK: - AppDatabase
 
     func testDatabasePoolPragmasAndMemory() async throws {
-        let directory = freshTempDirectory("ComposeDatabaseTests")
+        let directory = freshTempDirectory("SwiftMultiplatformDatabaseTests")
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let pool = try makeDatabasePool(at: directory.appendingPathComponent("user.sqlite").path)
@@ -333,18 +333,18 @@ final class RuntimeCoreTests: XCTestCase {
 
     func testPlatformStoragePathRoles() throws {
         let user = try PlatformStoragePaths.databaseURL(
-            appName: "ComposeDatabasePathTests", fileName: "user.sqlite", role: .user
+            appName: "SwiftMultiplatformDatabasePathTests", fileName: "user.sqlite", role: .user
         )
         XCTAssertEqual(user.lastPathComponent, "user.sqlite")
-        XCTAssertTrue(user.path.hasSuffix("ComposeDatabasePathTests/user.sqlite"))
+        XCTAssertTrue(user.path.hasSuffix("SwiftMultiplatformDatabasePathTests/user.sqlite"))
 
         let cache = try PlatformStoragePaths.databaseURL(
-            appName: "ComposeDatabasePathTests", fileName: "cache.sqlite", role: .cache
+            appName: "SwiftMultiplatformDatabasePathTests", fileName: "cache.sqlite", role: .cache
         )
         XCTAssertEqual(cache.lastPathComponent, "cache.sqlite")
 
         let index = try PlatformStoragePaths.databaseURL(
-            appName: "ComposeDatabasePathTests", fileName: "index.sqlite", role: .index
+            appName: "SwiftMultiplatformDatabasePathTests", fileName: "index.sqlite", role: .index
         )
         XCTAssertEqual(index.lastPathComponent, "index.sqlite")
 

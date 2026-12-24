@@ -1,7 +1,7 @@
-import ComposeDatabase
+import SwiftMultiplatformDatabase
 import Dispatch
 import GRDB
-import MetalComposeRuntime
+import SwiftMultiplatformRuntime
 
 /// Composable that observes `query` in `db`, keeping the latest `[Row]` in a *retained*
 /// `MutableState` and only observing while `lifecycle` is at least `.started`.

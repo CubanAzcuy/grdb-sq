@@ -1,26 +1,26 @@
 // swift-tools-version:6.1
 import PackageDescription
 
-// Where MetalCompose is: next to this package, or where METALCOMPOSE_PATH says.
-let metalCompose = Context.environment["METALCOMPOSE_PATH"] ?? "../MetalCompose/MetalCompose"
+// Where SwiftMultiplatform is: next to this package, or where SWIFT_MULTIPLATFORM_PATH says.
+let swiftMultiplatform = Context.environment["SWIFT_MULTIPLATFORM_PATH"] ?? "../swift-multiplatform"
 
 let androidLinkerSettings: [LinkerSetting] = [
     .unsafeFlags(["-Xlinker", "-z", "-Xlinker", "max-page-size=16384"], .when(platforms: [.android])),
 ]
 
 let package = Package(
-    name: "ComposeDatabase",
+    name: "SwiftMultiplatformDatabase",
     platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v17)],
     products: [
-        .library(name: "ComposeDatabase", targets: ["ComposeDatabase"]),
-        .library(name: "ComposeDatabaseCompose", targets: ["ComposeDatabaseCompose"]),
+        .library(name: "SwiftMultiplatformDatabase", targets: ["SwiftMultiplatformDatabase"]),
+        .library(name: "SwiftMultiplatformDatabaseUI", targets: ["SwiftMultiplatformDatabaseUI"]),
         .library(name: "SQLCodegenCore", targets: ["SQLCodegenCore"]),
         .executable(name: "SQLCodegenTool", targets: ["SQLCodegenTool"]),
         .plugin(name: "SQLCodegenPlugin", targets: ["SQLCodegenPlugin"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.10.0"),
-        .package(name: "MetalCompose", path: metalCompose),
+        .package(name: "SwiftMultiplatform", path: swiftMultiplatform),
     ],
     targets: [
         // SQLite itself, for Android only (see Sources/CSQLite/LICENSE.md). With Android/compose-android.flags.
@@ -46,21 +46,21 @@ let package = Package(
         // Core runtime: GRDB DatabasePool factory, WAL/PRAGMA tuning, platform storage paths,
         // typed SQLQuery/SQLWrite, .sqm DatabaseMigrator runner, memory pressure, SyncOutbox, EntityCache.
         .target(
-            name: "ComposeDatabase",
+            name: "SwiftMultiplatformDatabase",
             dependencies: [
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .target(name: "CSQLite", condition: .when(platforms: [.android])),
             ],
             linkerSettings: androidLinkerSettings
         ),
-        // MetalComposeRuntime reactive bridge: Lifecycle.repeatOnLifecycle, LocalDatabaseReader/Writer,
+        // SwiftMultiplatformRuntime reactive bridge: Lifecycle.repeatOnLifecycle, LocalDatabaseReader/Writer,
         // collectAsRetainedStateWithLifecycle (GRDB ValueObservation + retain + Lifecycle).
         .target(
-            name: "ComposeDatabaseCompose",
+            name: "SwiftMultiplatformDatabaseUI",
             dependencies: [
-                "ComposeDatabase",
+                "SwiftMultiplatformDatabase",
                 .product(name: "GRDB", package: "GRDB.swift"),
-                .product(name: "MetalComposeRuntime", package: "MetalCompose"),
+                .product(name: "SwiftMultiplatformRuntime", package: "SwiftMultiplatform"),
             ],
             linkerSettings: androidLinkerSettings
         ),
@@ -81,9 +81,9 @@ let package = Package(
             dependencies: ["SQLCodegenTool"]
         ),
         .testTarget(
-            name: "ComposeDatabaseTests",
+            name: "SwiftMultiplatformDatabaseTests",
             dependencies: [
-                "ComposeDatabase",
+                "SwiftMultiplatformDatabase",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
@@ -91,17 +91,17 @@ let package = Package(
             name: "SQLCodegenTests",
             dependencies: [
                 "SQLCodegenCore",
-                "ComposeDatabase",
+                "SwiftMultiplatformDatabase",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
         .testTarget(
-            name: "ComposeDatabaseComposeTests",
+            name: "SwiftMultiplatformDatabaseUITests",
             dependencies: [
-                "ComposeDatabaseCompose",
-                "ComposeDatabase",
+                "SwiftMultiplatformDatabaseUI",
+                "SwiftMultiplatformDatabase",
                 .product(name: "GRDB", package: "GRDB.swift"),
-                .product(name: "MetalComposeRuntime", package: "MetalCompose"),
+                .product(name: "SwiftMultiplatformRuntime", package: "SwiftMultiplatform"),
             ]
         ),
     ],
