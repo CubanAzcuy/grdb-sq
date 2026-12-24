@@ -1,5 +1,5 @@
 import GRDBSq
-import GRDBSqUI
+import GRDBSqState
 import GRDB
 import SwiftMultiplatformRuntime
 import XCTest

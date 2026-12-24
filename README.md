@@ -46,7 +46,7 @@ Add the products and the build plugin to the target that has the `.sq` files:
 ```swift
 .target(name: "AppData",
         dependencies: [.product(name: "GRDBSq", package: "grdb-sq"),
-                       .product(name: "GRDBSqUI", package: "grdb-sq")],
+                       .product(name: "GRDBSqState", package: "grdb-sq")],
         plugins: [.plugin(name: "SQLCodegenPlugin", package: "grdb-sq")])
 ```
 
@@ -71,7 +71,7 @@ GRDB has a `Row` and a `Column` of its own, as the UI does, so this package does
 | Product | What it is |
 |---|---|
 | `GRDBSq` | Opens databases, runs queries and migrations, checks integrity |
-| `GRDBSqUI` | Queries as state for `@Composable` functions |
+| `GRDBSqState` | Queries as state for `@Composable` functions |
 | `SQLCodegenPlugin` | Turns SQL files into Swift during the build |
 | `GRDBSqExtras` | Optional: a pair of databases, a queue of changes to send to a server, a cache of what it gave |
 

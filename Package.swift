@@ -15,7 +15,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v17)],
     products: [
         .library(name: "GRDBSq", targets: ["GRDBSq"]),
-        .library(name: "GRDBSqUI", targets: ["GRDBSqUI"]),
+        .library(name: "GRDBSqState", targets: ["GRDBSqState"]),
         .library(name: "GRDBSqExtras", targets: ["GRDBSqExtras"]),
         .library(name: "SQLCodegenCore", targets: ["SQLCodegenCore"]),
         .executable(name: "SQLCodegenTool", targets: ["SQLCodegenTool"]),
@@ -58,7 +58,7 @@ let package = Package(
         // SwiftMultiplatformRuntime reactive bridge: Lifecycle.repeatOnLifecycle, LocalDatabaseReader/Writer,
         // collectAsRetainedStateWithLifecycle (GRDB ValueObservation + retain + Lifecycle).
         .target(
-            name: "GRDBSqUI",
+            name: "GRDBSqState",
             dependencies: [
                 "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
@@ -112,9 +112,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "GRDBSqUITests",
+            name: "GRDBSqStateTests",
             dependencies: [
-                "GRDBSqUI",
+                "GRDBSqState",
                 "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
