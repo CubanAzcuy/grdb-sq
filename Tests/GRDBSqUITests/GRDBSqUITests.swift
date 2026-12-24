@@ -1,5 +1,5 @@
-import SwiftMultiplatformDatabase
-import SwiftMultiplatformDatabaseUI
+import GRDBSq
+import GRDBSqUI
 import GRDB
 import SwiftMultiplatformRuntime
 import XCTest

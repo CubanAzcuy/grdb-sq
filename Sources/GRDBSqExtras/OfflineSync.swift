@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import GRDBSq
 
 /// A pending offline mutation, durably queued in the outbox table until the
 /// server acknowledges it.
@@ -39,7 +40,7 @@ public struct SyncOutboxRecord: Codable, FetchableRecord, PersistableRecord, Equ
 /// Sync Outbox: transactional enqueue, ready-fetch, retry backoff, acknowledge.
 public enum SyncOutbox {
     public static func registerMigrations(in migrator: inout DatabaseMigrator) {
-        migrator.registerMigration("SwiftMultiplatformDatabase.SyncOutbox.v1") { db in
+        migrator.registerMigration("GRDBSq.SyncOutbox.v1") { db in
             try db.create(table: "sync_outbox") { t in
                 t.autoIncrementedPrimaryKey("id")
                 t.column("entityType", .text).notNull()
@@ -128,7 +129,7 @@ public struct EntityCacheRecord: Codable, FetchableRecord, Equatable, Sendable {
 /// Normalized Entity Cache: upsert by `(typeName, id)`, fetch, expiry purge.
 public enum EntityCache {
     public static func registerMigrations(in migrator: inout DatabaseMigrator) {
-        migrator.registerMigration("SwiftMultiplatformDatabase.EntityCache.v1") { db in
+        migrator.registerMigration("GRDBSq.EntityCache.v1") { db in
             try db.create(table: "entity_cache") { t in
                 t.column("typeName", .text).notNull()
                 t.column("id", .text).notNull()

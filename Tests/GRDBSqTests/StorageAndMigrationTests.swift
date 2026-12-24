@@ -1,6 +1,6 @@
 import XCTest
 import GRDB
-@testable import SwiftMultiplatformDatabase
+@testable import GRDBSq
 
 final class StorageFolderTests: XCTestCase {
     func testAndroidTakesTheSuppliedFolderThenTheHosts() throws {

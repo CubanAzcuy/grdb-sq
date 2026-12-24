@@ -1,4 +1,4 @@
-import SwiftMultiplatformDatabase
+import GRDBSq
 import GRDB
 import SwiftMultiplatformRuntime
 
@@ -11,8 +11,4 @@ public nonisolated(unsafe) let LocalDatabaseReader: CompositionLocal<(any Databa
     staticCompositionLocalOf { nil }
 
 public nonisolated(unsafe) let LocalDatabaseWriter: CompositionLocal<(any DatabaseWriter)?> =
-    staticCompositionLocalOf { nil }
-
-/// The full `AppDatabase` (reader + writer + migrations) as a CompositionLocal.
-public nonisolated(unsafe) let LocalAppDatabase: CompositionLocal<AppDatabase?> =
     staticCompositionLocalOf { nil }

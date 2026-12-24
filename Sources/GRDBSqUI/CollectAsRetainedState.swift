@@ -1,4 +1,4 @@
-import SwiftMultiplatformDatabase
+import GRDBSq
 import Dispatch
 import GRDB
 import SwiftMultiplatformRuntime

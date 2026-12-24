@@ -25,8 +25,8 @@ This gives you `MediaQueries.search(section:)` and a struct for its rows. In a s
 
 ```swift
 @Composable
-func MediaList(db: AppDatabase) {
-    let rows = collectAsRetainedStateWithLifecycle(query: MediaQueries.search(section: "movies"), in: db.userWriter)
+func MediaList(db: DatabasePool) {
+    let rows = collectAsRetainedStateWithLifecycle(query: MediaQueries.search(section: "movies"), in: db)
     LazyColumn { list in
         list.items(rows.value, key: { $0.id }) { row in Text(row.title) }
     }
@@ -45,8 +45,8 @@ Add the products and the build plugin to the target that has the `.sq` files:
 
 ```swift
 .target(name: "AppData",
-        dependencies: [.product(name: "SwiftMultiplatformDatabase", package: "grdb-sq"),
-                       .product(name: "SwiftMultiplatformDatabaseUI", package: "grdb-sq")],
+        dependencies: [.product(name: "GRDBSq", package: "grdb-sq"),
+                       .product(name: "GRDBSqUI", package: "grdb-sq")],
         plugins: [.plugin(name: "SQLCodegenPlugin", package: "grdb-sq")])
 ```
 
@@ -54,9 +54,11 @@ GRDB comes along by itself; you don't add its package. In files that open transa
 
 ```swift
 import GRDB
-import SwiftMultiplatformDatabase
+import GRDBSq
 
-try await db.userWriter.write { db in try MediaQueries.touch(id: id).execute(db) }
+let pool = try makeDatabasePool(at: PlatformStoragePaths.databaseURL(appName: "MyApp", fileName: "media.sqlite").path)
+try MigrationRunner.makeMigrator(migrations: GeneratedMigrations.all).migrate(pool)
+try await pool.write { db in try MediaQueries.touch(db, id: id) }
 ```
 
 GRDB has a `Row` and a `Column` of its own, as the UI does, so this package doesn't import it for you. Keep queries out of the files with your screens.
@@ -68,12 +70,12 @@ GRDB has a `Row` and a `Column` of its own, as the UI does, so this package does
 
 | Product | What it is |
 |---|---|
-| `SwiftMultiplatformDatabase` | Opens databases, runs queries and migrations, checks integrity |
-| `SwiftMultiplatformDatabaseUI` | Queries as state for `@Composable` functions |
+| `GRDBSq` | Opens databases, runs queries and migrations, checks integrity |
+| `GRDBSqUI` | Queries as state for `@Composable` functions |
 | `SQLCodegenPlugin` | Turns SQL files into Swift during the build |
+| `GRDBSqExtras` | Optional: a pair of databases, a queue of changes to send to a server, a cache of what it gave |
 
-`AppDatabase(at:)` opens two files in a folder: `user.sqlite` for what must be kept, and `cache.sqlite` for what can be loaded again.
-`AppDatabase.inMemory()` is for tests.
+The database is an ordinary GRDB `DatabasePool`, so everything in [GRDB's guide](https://swiftpackageindex.com/groue/GRDB.swift/documentation/grdb) works. `makeInMemoryDatabaseQueue()` is for tests.
 
 ## Platforms
 

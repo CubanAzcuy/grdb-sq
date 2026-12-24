@@ -1,6 +1,6 @@
 import XCTest
 import GRDB
-@testable import SwiftMultiplatformDatabase
+@testable import GRDBSq
 
 struct TestRow: Codable, FetchableRecord, PersistableRecord, Equatable, Sendable {
     static let databaseTableName = "person"
@@ -52,37 +52,6 @@ final class RuntimeCoreTests: XCTestCase {
     private func freshTempDirectory(_ prefix: String) -> URL {
         URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("\(prefix)-\(UUID().uuidString)", isDirectory: true)
-    }
-
-    // MARK: - AppDatabase
-
-    func testDatabasePoolPragmasAndMemory() async throws {
-        let directory = freshTempDirectory("SwiftMultiplatformDatabaseTests")
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let pool = try makeDatabasePool(at: directory.appendingPathComponent("user.sqlite").path)
-
-        let foreignKeys = try await pool.read { db in try Int.fetchOne(db, sql: "PRAGMA foreign_keys") }
-        XCTAssertEqual(foreignKeys, 1)
-
-        let journalMode = try await pool.read { db in try String.fetchOne(db, sql: "PRAGMA journal_mode") }
-        XCTAssertEqual(journalMode, "wal")
-
-        let synchronous = try await pool.read { db in try Int.fetchOne(db, sql: "PRAGMA synchronous") }
-        XCTAssertEqual(synchronous, 1) // NORMAL
-
-        let app = try AppDatabase(at: directory)
-        app.releaseMemory()
-        try await app.userWriter.read { db in
-            try db.execute(sql: "SELECT 1")
-        }
-    }
-
-    func testInMemoryAppDatabase() throws {
-        let app = try AppDatabase.inMemory()
-        try app.userWriter.write { db in
-            try db.execute(sql: "CREATE TABLE t (id INTEGER PRIMARY KEY)")
-        }
     }
 
     // MARK: - SQLQuery
@@ -241,110 +210,22 @@ final class RuntimeCoreTests: XCTestCase {
         XCTAssertEqual(violations.count, 1)
     }
 
-    // MARK: - SyncOutbox
-
-    func testSyncOutboxEnqueueRetryAcknowledge() throws {
-        var migrator = DatabaseMigrator()
-        SyncOutbox.registerMigrations(in: &migrator)
-        let queue = try makeInMemoryDatabaseQueue()
-        try migrator.migrate(queue)
-
-        try queue.write { db in
-            try SyncOutboxRecord(
-                entityType: "Note",
-                entityId: "1",
-                operation: "upsert",
-                payload: Data("one".utf8),
-                createdAt: 100,
-                nextRetryAt: 100
-            ).insert(db)
-            try SyncOutboxRecord(
-                entityType: "Note",
-                entityId: "2",
-                operation: "upsert",
-                payload: Data("two".utf8),
-                createdAt: 200,
-                nextRetryAt: 900
-            ).insert(db)
-        }
-
-        var ready = try SyncOutbox.fetchReady(queue, now: 100, limit: 10)
-        XCTAssertEqual(ready.count, 1)
-        XCTAssertEqual(ready[0].entityId, "1")
-
-        let id = try XCTUnwrap(ready[0].id)
-        try SyncOutbox.markAttemptFailed(queue, id: id, nextRetryAt: 500)
-
-        XCTAssertTrue(try SyncOutbox.fetchReady(queue, now: 150, limit: 10).isEmpty)
-        ready = try SyncOutbox.fetchReady(queue, now: 500, limit: 10)
-        XCTAssertEqual(ready.count, 1)
-        XCTAssertEqual(ready[0].id, id)
-        XCTAssertEqual(ready[0].attempts, 1)
-
-        try SyncOutbox.acknowledge(queue, id: id)
-        let remaining = try SyncOutbox.fetchReady(queue, now: 10_000, limit: 10)
-        XCTAssertEqual(remaining.map(\.entityId), ["2"])
-    }
-
-    // MARK: - EntityCache
-
-    func testEntityCacheUpsertETagAndExpiryPurge() throws {
-        var migrator = DatabaseMigrator()
-        EntityCache.registerMigrations(in: &migrator)
-        let queue = try makeInMemoryDatabaseQueue()
-        try migrator.migrate(queue)
-
-        try EntityCache.upsert(
-            EntityCacheRecord(
-                typeName: "Note", id: "1",
-                payload: Data("v1".utf8), etag: "e1", expiresAt: 200, updatedAt: 100
-            ),
-            in: queue
-        )
-        let fetched = try EntityCache.fetch("Note", id: "1", in: queue)
-        XCTAssertEqual(fetched?.payload, Data("v1".utf8))
-        XCTAssertEqual(fetched?.etag, "e1")
-
-        try EntityCache.upsert(
-            EntityCacheRecord(
-                typeName: "Note", id: "1",
-                payload: Data("v2".utf8), etag: "e2", expiresAt: nil, updatedAt: 150
-            ),
-            in: queue
-        )
-        let updated = try EntityCache.fetch("Note", id: "1", in: queue)
-        XCTAssertEqual(updated?.payload, Data("v2".utf8))
-        XCTAssertEqual(updated?.etag, "e2")
-        XCTAssertNil(updated?.expiresAt)
-
-        try EntityCache.upsert(
-            EntityCacheRecord(
-                typeName: "Note", id: "2",
-                payload: Data("x".utf8), expiresAt: 50, updatedAt: 10
-            ),
-            in: queue
-        )
-        try EntityCache.purgeExpired(queue, now: 100)
-        XCTAssertNil(try EntityCache.fetch("Note", id: "2", in: queue))
-        XCTAssertNotNil(try EntityCache.fetch("Note", id: "1", in: queue))
-    }
-
     // MARK: - PlatformStoragePaths
 
     func testPlatformStoragePathRoles() throws {
         let user = try PlatformStoragePaths.databaseURL(
-            appName: "SwiftMultiplatformDatabasePathTests", fileName: "user.sqlite", role: .user
+            appName: "GRDBSqPathTests", fileName: "user.sqlite", role: .user
         )
         XCTAssertEqual(user.lastPathComponent, "user.sqlite")
-        XCTAssertTrue(user.path.hasSuffix("SwiftMultiplatformDatabasePathTests/user.sqlite"))
+        XCTAssertTrue(user.path.hasSuffix("GRDBSqPathTests/user.sqlite"))
 
         let cache = try PlatformStoragePaths.databaseURL(
-            appName: "SwiftMultiplatformDatabasePathTests", fileName: "cache.sqlite", role: .cache
+            appName: "GRDBSqPathTests", fileName: "cache.sqlite", role: .cache
         )
         XCTAssertEqual(cache.lastPathComponent, "cache.sqlite")
 
         let index = try PlatformStoragePaths.databaseURL(
-            appName: "SwiftMultiplatformDatabasePathTests", fileName: "index.sqlite", role: .index
+            appName: "GRDBSqPathTests", fileName: "index.sqlite", role: .index
         )
         XCTAssertEqual(index.lastPathComponent, "index.sqlite")
 

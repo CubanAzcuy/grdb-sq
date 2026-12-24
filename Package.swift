@@ -11,11 +11,12 @@ let androidLinkerSettings: [LinkerSetting] = [
 ]
 
 let package = Package(
-    name: "SwiftMultiplatformDatabase",
+    name: "grdb-sq",
     platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v17)],
     products: [
-        .library(name: "SwiftMultiplatformDatabase", targets: ["SwiftMultiplatformDatabase"]),
-        .library(name: "SwiftMultiplatformDatabaseUI", targets: ["SwiftMultiplatformDatabaseUI"]),
+        .library(name: "GRDBSq", targets: ["GRDBSq"]),
+        .library(name: "GRDBSqUI", targets: ["GRDBSqUI"]),
+        .library(name: "GRDBSqExtras", targets: ["GRDBSqExtras"]),
         .library(name: "SQLCodegenCore", targets: ["SQLCodegenCore"]),
         .executable(name: "SQLCodegenTool", targets: ["SQLCodegenTool"]),
         .plugin(name: "SQLCodegenPlugin", targets: ["SQLCodegenPlugin"]),
@@ -45,10 +46,9 @@ let package = Package(
             publicHeadersPath: "include",
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
-        // Core runtime: GRDB DatabasePool factory, WAL/PRAGMA tuning, platform storage paths,
-        // typed SQLQuery/SQLWrite, .sqm DatabaseMigrator runner, memory pressure, SyncOutbox, EntityCache.
+        // Opens a GRDB pool with good settings in the platform's folder; the typed queries; the .sqm migrations.
         .target(
-            name: "SwiftMultiplatformDatabase",
+            name: "GRDBSq",
             dependencies: [
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .target(name: "CSQLite", condition: .when(platforms: [.android])),
@@ -58,9 +58,19 @@ let package = Package(
         // SwiftMultiplatformRuntime reactive bridge: Lifecycle.repeatOnLifecycle, LocalDatabaseReader/Writer,
         // collectAsRetainedStateWithLifecycle (GRDB ValueObservation + retain + Lifecycle).
         .target(
-            name: "SwiftMultiplatformDatabaseUI",
+            name: "GRDBSqUI",
             dependencies: [
-                "SwiftMultiplatformDatabase",
+                "GRDBSq",
+                .product(name: "GRDB", package: "GRDB.swift"),
+                .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
+            ],
+            linkerSettings: androidLinkerSettings
+        ),
+        // Optional: a pair of databases (what is kept, what can be loaded again), a queue of changes to send, a cache of what a server gave.
+        .target(
+            name: "GRDBSqExtras",
+            dependencies: [
+                "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
             ],
@@ -83,25 +93,29 @@ let package = Package(
             dependencies: ["SQLCodegenTool"]
         ),
         .testTarget(
-            name: "SwiftMultiplatformDatabaseTests",
+            name: "GRDBSqTests",
             dependencies: [
-                "SwiftMultiplatformDatabase",
+                "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
+        ),
+        .testTarget(
+            name: "GRDBSqExtrasTests",
+            dependencies: ["GRDBSqExtras", "GRDBSq", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .testTarget(
             name: "SQLCodegenTests",
             dependencies: [
                 "SQLCodegenCore",
-                "SwiftMultiplatformDatabase",
+                "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
         .testTarget(
-            name: "SwiftMultiplatformDatabaseUITests",
+            name: "GRDBSqUITests",
             dependencies: [
-                "SwiftMultiplatformDatabaseUI",
-                "SwiftMultiplatformDatabase",
+                "GRDBSqUI",
+                "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
             ]
