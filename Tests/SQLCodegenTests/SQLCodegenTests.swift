@@ -91,6 +91,7 @@ final class SQLCodegenTests: XCTestCase {
 
     func testModuleNameSanitizesFilenames() {
         XCTAssertEqual(SQParser.moduleName(forFile: "/a/b/Media.sq"), "Media")
+        XCTAssertEqual(SQParser.moduleName(forFile: "Media.sql"), "Media")
         XCTAssertEqual(SQParser.moduleName(forFile: "1.sq"), "_1")
         XCTAssertEqual(SQParser.moduleName(forFile: "media item.sq"), "media_item")
     }

@@ -19,7 +19,7 @@ while let argument = rest.first {
     } else if argument.hasPrefix("--output=") {
         output = String(argument.dropFirst("--output=".count))
     } else if argument == "-h" || argument == "--help" {
-        print("Usage: SQLCodegenTool [--output <path>] <input.sq | input.sqm> ...")
+        print("Usage: SQLCodegenTool [--output <path>] <input.sq | input.sql | input.sqm> ...")
         exit(0)
     } else if argument.hasPrefix("--") {
         fail("error: unknown option '\(argument)'")
@@ -37,8 +37,8 @@ do {
 
     for input in inputs {
         let ext = URL(fileURLWithPath: input).pathExtension.lowercased()
-        guard ext == "sq" || ext == "sqm" else {
-            fail("\(input): error: unsupported file extension '\(ext)' (expected .sq or .sqm)")
+        guard ext == "sq" || ext == "sql" || ext == "sqm" else {
+            fail("\(input): error: unsupported file extension '\(ext)' (expected .sq, .sql or .sqm)")
         }
         let content: String
         do {
@@ -47,7 +47,7 @@ do {
             fail("\(input): error: could not read file: \(error.localizedDescription)")
         }
         do {
-            if ext == "sq" {
+            if ext != "sqm" {
                 files.append(try parser.parseSQ(content: content, file: input))
             } else {
                 migrations.append(try parser.parseSQM(content: content, file: input))
