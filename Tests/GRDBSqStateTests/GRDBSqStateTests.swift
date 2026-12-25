@@ -264,6 +264,30 @@ final class CollectAsRetainedStateTests: XCTestCase {
         try await waitUntil { box.rowsState?.value.map(\.id) == [2] }
     }
 
+    /// Audit finding 042-15: another account's database.
+    @MainActor
+    func testAnotherDatabaseShowsNothingOfTheOneBefore() async throws {
+        let first = try makeInMemoryDatabaseQueue(), second = try makeInMemoryDatabaseQueue()
+        for (db, id) in [(first, Int64(1)), (second, 2)] { try makeTable(db); try insertRow(db, id: id, name: "n") }
+        let lifecycle = Lifecycle(initial: .resumed), signedOut = mutableStateOf(false), box = CompositionBox()
+        var shown: [[Int64]] = []
+        let root = TestNode(), recomposer = Recomposer()
+        let composition = Composition(rootNode: root, applier: TestApplier(root), recomposer: recomposer)
+        composition.setContent {
+            box.rowsState = collectAsRetainedStateWithLifecycle(query: SQLQuery<TestRow>(sql: "SELECT * FROM t"), in: signedOut.value ? second : first,
+                                                                lifecycle: lifecycle)
+            shown.append(box.rowsState!.value.map(\.id))
+        }
+        defer { composition.dispose() }
+        try await waitUntil { box.rowsState?.value.map(\.id) == [1] }
+        shown = []
+        signedOut.value = true
+        Snapshot.sendApplyNotifications()
+        composition.recompose()
+        XCTAssertEqual(shown, [[]])
+        try await waitUntil { box.rowsState?.value.map(\.id) == [2] }
+    }
+
     @MainActor
     func testCollectOneReactsToFirstMatchingRow() async throws {
         let db = try makeInMemoryDatabaseQueue()

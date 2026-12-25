@@ -1,18 +1,23 @@
 import Foundation
 import GRDB
 
-/// A typed, reusable reactive query. `cacheKey` is deterministic (SQL +
-/// argument description) so Compose `retain` / `LaunchedEffect` can key on it.
+/// A typed, reusable reactive query. The state functions key on its SQL and arguments.
 public struct SQLQuery<Record: FetchableRecord & Sendable>: Sendable {
     public let sql: String
     public let arguments: StatementArguments
-    /// Deterministic key combining `sql` and the bound argument values.
-    public let cacheKey: String
+    /// The same text for the same `sql` and arguments, in whatever order a dictionary holds the named ones.
+    public var cacheKey: String {
+        var named: [String: DatabaseValue] = [:], values: [DatabaseValue] = []
+        for part in Mirror(reflecting: arguments).children {
+            if let v = part.value as? [String: DatabaseValue] { named = v } else if let v = part.value as? [DatabaseValue] { values = v }
+        }
+        let parts = values.map(\.description) + named.keys.sorted().map { "\($0): \(named[$0]!)" }
+        return sql + "#[" + parts.joined(separator: ", ") + "]"
+    }
 
     public init(sql: String, arguments: StatementArguments = StatementArguments()) {
         self.sql = sql
         self.arguments = arguments
-        self.cacheKey = sql + "#" + String(describing: arguments)
     }
 
     /// Fetches all matching rows.

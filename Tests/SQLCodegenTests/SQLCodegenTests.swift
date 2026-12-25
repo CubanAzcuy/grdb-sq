@@ -203,6 +203,54 @@ final class SQLCodegenTests: XCTestCase {
         ])
     }
 
+    private func validated(_ sql: String) throws -> [SQLiteValidator.ValidatedStatement] {
+        let file = try SQParser().parseSQ(content: sql, file: "T.sq")
+        return try SQLiteValidator().validate(schema: file.schemaStatements, named: file.namedStatements, migrations: [])
+    }
+
+    func testATriggerIsOneStatement() throws {
+        let sql = """
+        CREATE TABLE t (id INTEGER PRIMARY KEY NOT NULL, n INTEGER NOT NULL);
+        CREATE TRIGGER two AFTER INSERT ON t BEGIN
+          UPDATE t SET n = n + 1 WHERE id = new.id;
+          DELETE FROM t WHERE n > 100;
+        END;
+        all:
+        SELECT id FROM t;
+        """
+        let file = try SQParser().parseSQ(content: sql, file: "T.sq")
+        XCTAssertEqual(file.schemaStatements.count, 2)
+        XCTAssertEqual(file.namedStatements.map(\.name), ["all"])
+        XCTAssertEqual(try validated(sql).count, 1)
+    }
+
+    func testInsertedValuesHaveTheTypesOfTheirOwnColumns() throws {
+        let table = "CREATE TABLE t (id INTEGER PRIMARY KEY, title TEXT NOT NULL, note TEXT, \"order\" INTEGER NOT NULL);\n"
+        let statements = try validated(table + """
+        a:
+        INSERT INTO t (id, title, "order") VALUES (NULL, :title, 0);
+        b:
+        INSERT OR REPLACE INTO t (id, "order", title, note) VALUES (:id, :place, 'x', :note);
+        c:
+        REPLACE INTO main.t (title, note, "order") VALUES (upper(:raw), :note, 1), (:title, NULL, :place);
+        """)
+        let any = "any DatabaseValueConvertible & Sendable"
+        XCTAssertEqual(statements.map { $0.parameters.map { "\($0.name): \($0.swiftType)" } }, [
+            ["title: String"], ["id: Int64?", "place: Int64", "note: String?"],
+            ["raw: \(any)", "note: String?", "title: String", "place: Int64"],
+        ])
+    }
+
+    func testAnAliasNamesTheProperty() throws {
+        let tables = "CREATE TABLE a (id TEXT NOT NULL);\nCREATE TABLE b (id TEXT NOT NULL);\n"
+        let columns = try XCTUnwrap(try validated(tables + "both:\nSELECT a.id, b.id AS other_id FROM a, b;").first).columns
+        XCTAssertEqual(columns.map(\.swiftName), ["id", "otherId"])
+        XCTAssertEqual(columns.map(\.swiftType), ["String", "String"])
+        XCTAssertThrowsError(try validated(tables + "both:\nSELECT a.id, b.id FROM a, b;")) {
+            XCTAssertTrue("\($0)".contains("two result columns"), "\($0)")
+        }
+    }
+
     // MARK: - Error reporting
 
     func testMissingColumnErrorPointsAtExactFileAndLine() throws {

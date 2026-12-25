@@ -187,7 +187,7 @@ public struct SQLiteValidator {
                 // Or a row that an outer join, a UNION or a subquery found nothing for.
                 let isOptional = missing.mayMiss(table) || (metadata.notNull == 0
                     && !(metadata.primaryKey != 0 && mapped == "Int64"))
-                swiftName = Self.camelCase(origin)
+                swiftName = Self.camelCase(name)       // the alias, if it has one
                 swiftType = isOptional ? mapped + "?" : mapped
             }
             if let swiftName, let swiftType {
@@ -196,6 +196,12 @@ public struct SQLiteValidator {
                 columns.append(
                     SQLColumn(name: name, swiftName: Self.camelCase(name), swiftType: "DatabaseValue"))
             }
+        }
+        var seen: Set<String> = []
+        if let twice = columns.first(where: { !seen.insert($0.swiftName).inserted }) {
+            throw SQLCodegenError.sqlError(
+                file: statement.file, line: statement.line, statement: statement.sql,
+                message: "two result columns are called '\(twice.swiftName)'; give one another name with AS")
         }
         return columns
     }
@@ -232,7 +238,7 @@ public struct SQLiteValidator {
             case "left", "right", "full":
                 let join = word(i + 1) == "outer" ? i + 2 : i + 1
                 guard word(join) == "join" else { continue }
-                // Only the joined table's rows may be missing; a quoted name is no token, so what follows it would be taken for the name.
+                // Only the joined table's rows may be missing. A quoted name is no word here: then any may.
                 let name = word(join + 1)
                 if w == "left", tokens.indices.contains(join + 1), isWordToken(tokens[join + 1]),
                    !["on", "using", "as", "main", "temp"].contains(name) {
@@ -272,11 +278,14 @@ public struct SQLiteValidator {
         let columns = Self.columnCandidates(tokens: tokens, param: param)
         guard !columns.isEmpty else { return nil }
         let tables = Self.tableCandidates(tokens)
+        // What is inserted may be missing where the column allows it; what is compared with NULL finds nothing.
+        let inserted = Set(Self.insertColumnParams(tokens).filter { $0.param == param }.map(\.column))
         for column in columns {
             for table in tables {
                 if let metadata = columnMetadata(db, database: "main", table: table, column: column),
                    let mapped = Self.swiftType(forDeclaredType: metadata.declaredType) {
-                    return mapped
+                    let mayBeNull = metadata.notNull == 0 && (metadata.primaryKey == 0 || mapped == "Int64")
+                    return inserted.contains(column) && mayBeNull ? mapped + "?" : mapped
                 }
             }
         }
@@ -298,6 +307,7 @@ public struct SQLiteValidator {
         token.first.map { SQScanner.isIdentifierStart($0) } ?? false
     }
 
+    /// Words, parameters and marks; a quoted name with its quotes, and `#` for a number or a text.
     static func tokenize(_ sql: String) -> [String] {
         var tokens: [String] = []
         let chars = Array(sql)
@@ -313,6 +323,7 @@ public struct SQLiteValidator {
                 while i + 1 < chars.count && !(chars[i] == "*" && chars[i + 1] == "/") { i += 1 }
                 i += 2
             } else if c == "'" || c == "\"" || c == "`" {
+                let start = i
                 i += 1
                 while i < chars.count {
                     if chars[i] == c {
@@ -325,9 +336,15 @@ public struct SQLiteValidator {
                     }
                     i += 1
                 }
+                tokens.append(c == "'" ? "#" : String(chars[start..<i]))
             } else if c == "[" {
+                let start = i
                 while i < chars.count && chars[i] != "]" { i += 1 }
-                i += 1
+                i = min(i + 1, chars.count)
+                tokens.append(String(chars[start..<i]))
+            } else if c.isNumber {
+                while i < chars.count, SQScanner.isIdentifierChar(chars[i]) || chars[i] == "." { i += 1 }
+                tokens.append("#")
             } else if c == ":" || c == "@" || c == "$",
                       i + 1 < chars.count, SQScanner.isIdentifierStart(chars[i + 1]) {
                 var j = i + 1
@@ -365,57 +382,46 @@ public struct SQLiteValidator {
         return result
     }
 
-    /// `(column, param)` pairs from `INSERT INTO t (cols) VALUES (:params, ...)`.
-    private static func insertColumnParams(_ tokens: [String]) -> [(column: String, param: String)] {
+    /// `(column, param)` pairs from `INSERT INTO t (cols) VALUES (:params, ...), ...`, also after `INSERT OR REPLACE` and `REPLACE`.
+    /// Only a value that is nothing but the parameter has the column's type.
+    static func insertColumnParams(_ tokens: [String]) -> [(column: String, param: String)] {
         var result: [(column: String, param: String)] = []
-        var index = 0
-        while index < tokens.count {
-            guard tokens[index].lowercased() == "insert",
-                  index + 2 < tokens.count,
-                  tokens[index + 1].lowercased() == "into",
-                  tokens[index + 2] == "(" else {
-                index += 1
-                continue
-            }
-            var cursor = index + 3
-            var columns: [String] = []
-            var current: String? = nil
-            while cursor < tokens.count && tokens[cursor] != ")" {
-                if tokens[cursor] == "," {
-                    if let current { columns.append(current) }
-                    current = nil
-                    cursor += 1
-                } else {
-                    if let existing = current {
-                        current = existing + " " + tokens[cursor]
-                    } else {
-                        current = tokens[cursor]
-                    }
-                    cursor += 1
-                }
-            }
-            if let current { columns.append(current) }
-            guard cursor < tokens.count else { break }
+        for into in tokens.indices where tokens[into].lowercased() == "into" {
+            // The table's name, with its database's before it or not.
+            guard let open = tokens[into...].prefix(4).firstIndex(of: "("), open > into + 1 else { continue }
+            let (columns, afterColumns) = listItems(tokens, from: open)
+            var cursor = afterColumns
+            guard cursor < tokens.count, tokens[cursor].lowercased() == "values" else { continue }
             cursor += 1
-            guard cursor < tokens.count, tokens[cursor].lowercased() == "values",
-                  cursor + 1 < tokens.count, tokens[cursor + 1] == "(" else {
-                index = cursor
-                continue
-            }
-            cursor += 2
-            var parameters: [String] = []
-            while cursor < tokens.count && tokens[cursor] != ")" {
-                if isParamToken(tokens[cursor]) {
-                    parameters.append(paramName(tokens[cursor]))
+            while cursor < tokens.count, tokens[cursor] == "(" {
+                let (values, next) = listItems(tokens, from: cursor)
+                for (column, value) in zip(columns, values) where column.count == 1 && value.count == 1 && isParamToken(value[0]) {
+                    result.append((column[0].trimmingCharacters(in: CharacterSet(charactersIn: "\"`[]")), paramName(value[0])))
                 }
+                cursor = next
+                guard cursor < tokens.count, tokens[cursor] == "," else { break }
                 cursor += 1
             }
-            for (column, param) in zip(columns, parameters) {
-                result.append((column, param))
-            }
-            index = cursor
         }
         return result
+    }
+
+    /// The tokens of each item of the bracketed list that opens at `open`, and what comes after the list.
+    private static func listItems(_ tokens: [String], from open: Int) -> (items: [[String]], next: Int) {
+        var items: [[String]] = [], item: [String] = [], depth = 0, i = open + 1
+        while i < tokens.count {
+            let token = tokens[i]
+            i += 1
+            if depth == 0, token == "," || token == ")" {
+                items.append(item)
+                item = []
+                if token == ")" { break }
+                continue
+            }
+            if token == "(" { depth += 1 } else if token == ")" { depth -= 1 }
+            item.append(token)
+        }
+        return (items, i)
     }
 
     /// Tables referenced by `FROM` / `UPDATE` / `JOIN` / `INTO` / `DELETE`.

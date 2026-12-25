@@ -70,13 +70,19 @@ public enum PlatformStoragePaths {
             .appendingPathComponent(appName, isDirectory: true)
         #else
         #if canImport(Darwin)
-        let applicationSupport = try FileManager.default.url(
-            for: .applicationSupportDirectory,
+        // Apple TV lets an app write to its caches only, and may empty them while the app is not running.
+        #if os(tvOS)
+        let folder = FileManager.SearchPathDirectory.cachesDirectory
+        #else
+        let folder = FileManager.SearchPathDirectory.applicationSupportDirectory
+        #endif
+        let base = try FileManager.default.url(
+            for: folder,
             in: .userDomainMask,
             appropriateFor: nil,
             create: true
         )
-        directory = applicationSupport.appendingPathComponent(appName, isDirectory: true)
+        directory = base.appendingPathComponent(appName, isDirectory: true)
         #else
         let path = xdgDirectory(appName: appName, environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(),
                                 state: role == .index || isRexTerminal)

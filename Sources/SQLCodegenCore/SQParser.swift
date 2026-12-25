@@ -1,3 +1,4 @@
+import CSQLiteMetadata
 import Foundation
 
 // MARK: - Parsed model
@@ -325,7 +326,10 @@ struct SQScanner {
             let c = current
             if c == ";" {
                 advance()
-                return (sql, startLine)
+                // Inside a trigger's BEGIN … END it only ends a statement of the body; SQLite knows.
+                if sqlite3_complete(sql + ";") != 0 { return (sql, startLine) }
+                sql.append(";")
+                continue
             }
             if c == "-" && peek(1) == "-" {
                 while !isAtEnd && current != "\n" {
