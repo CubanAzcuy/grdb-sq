@@ -1,5 +1,8 @@
 # grdb-sq
 
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
+![State: experimental](https://img.shields.io/badge/state-experimental-orange)
+
 `.sq` files for [GRDB](https://github.com/groue/GRDB.swift): an extension that turns your SQL into typed Swift, for [Swift Multiplatform](https://github.com/CubanAzcuy/swift-multiplatform) apps, on iPhone, iPad, Mac, Apple TV, Android and Linux.
 You write SQL, as with SQLDelight. The build checks it and writes the Swift. [GRDB](https://github.com/groue/GRDB.swift) runs it.
 
@@ -94,3 +97,9 @@ swift test
 ## Thanks
 
 The idea of `.sq` files comes from [SQLDelight](https://github.com/sqldelight/sqldelight). [GRDB](https://github.com/groue/GRDB.swift) does the database work.
+
+## License
+
+[Apache License 2.0](LICENSE). SQLite, in `Sources/CSQLite`, is in the public domain. GRDB is a dependency with its own license (MIT).
+
+Want to help? See [Contributing](CONTRIBUTING.md).
