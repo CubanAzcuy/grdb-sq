@@ -177,6 +177,32 @@ final class SQLCodegenTests: XCTestCase {
         XCTAssertEqual(lookup.parameters.first { $0.name == "id" }?.swiftType, "String")
     }
 
+    // MARK: - Rows that may be missing
+
+    func testColumnsOfARowThatMayBeMissingAreOptional() throws {
+        let sql = """
+        CREATE TABLE a (id INTEGER PRIMARY KEY, title TEXT NOT NULL);
+        CREATE TABLE b (aId INTEGER NOT NULL, name TEXT NOT NULL);
+        leftJoin:
+        SELECT a.title, b.name FROM a LEFT JOIN b ON b.aId = a.id;
+        innerJoin:
+        SELECT a.title, b.name FROM a JOIN b ON b.aId = a.id;
+        quoted:
+        SELECT a.title, b.name FROM a LEFT OUTER JOIN "b" ON b.aId = a.id;
+        subquery:
+        SELECT title, (SELECT name FROM b WHERE aId = a.id) AS n FROM a;
+        filtered:
+        SELECT title FROM a WHERE id IN (SELECT aId FROM b);
+        both:
+        SELECT title FROM a UNION SELECT NULL;
+        """
+        let file = try SQParser().parseSQ(content: sql, file: "T.sq")
+        let validated = try SQLiteValidator().validate(schema: file.schemaStatements, named: file.namedStatements, migrations: [])
+        XCTAssertEqual(validated.map { $0.columns.map(\.swiftType) }, [
+            ["String", "String?"], ["String", "String"], ["String?", "String?"], ["String?", "String?"], ["String"], ["String?"],
+        ])
+    }
+
     // MARK: - Error reporting
 
     func testMissingColumnErrorPointsAtExactFileAndLine() throws {

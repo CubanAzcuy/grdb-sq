@@ -162,6 +162,7 @@ public struct SQLiteValidator {
     ) throws -> [SQLColumn] {
         guard columnCount > 0 else { return [] }
         var columns: [SQLColumn] = []
+        let missing = Self.missingRows(Self.tokenize(statement.sql))
         for index in 0..<columnCount {
             guard let nameC = sqlite3_column_name(handle, index) else {
                 throw SQLCodegenError.sqlError(
@@ -183,8 +184,9 @@ public struct SQLiteValidator {
                       let metadata = columnMetadata(db, database: database, table: table, column: origin),
                       let mapped = Self.swiftType(forDeclaredType: metadata.declaredType) {
                 // Real table column: declared affinity + NOT NULL / PRIMARY KEY.
-                let isOptional = metadata.notNull == 0
-                    && !(metadata.primaryKey != 0 && mapped == "Int64")
+                // Or a row that an outer join, a UNION or a subquery found nothing for.
+                let isOptional = missing.mayMiss(table) || (metadata.notNull == 0
+                    && !(metadata.primaryKey != 0 && mapped == "Int64"))
                 swiftName = Self.camelCase(origin)
                 swiftType = isOptional ? mapped + "?" : mapped
             }
@@ -196,6 +198,52 @@ public struct SQLiteValidator {
             }
         }
         return columns
+    }
+
+    /// The tables a statement may find no row for: SQLite says where a column comes from, but not that the row may be missing.
+    struct MissingRows: Equatable {
+        /// Any table.
+        var all = false
+        /// Lowercased.
+        var tables: Set<String> = []
+        func mayMiss(_ table: String) -> Bool { all || tables.contains(table.lowercased()) }
+    }
+
+    static func missingRows(_ tokens: [String]) -> MissingRows {
+        var missing = MissingRows()
+        let words = tokens.map { $0.lowercased() }
+        func word(_ i: Int) -> String { words.indices.contains(i) ? words[i] : "" }
+        /// One for each open bracket: whether it is among the result columns of a SELECT.
+        var amongColumns = [false]
+        for (i, w) in words.enumerated() {
+            switch w {
+            case "(":
+                // EXISTS and IN give a value of their own, never a row's.
+                amongColumns.append(amongColumns.last! && word(i - 1) != "exists" && word(i - 1) != "in")
+            case ")":
+                if amongColumns.count > 1 { amongColumns.removeLast() }
+            case "select":
+                if amongColumns.last! { missing.all = true }      // a subquery in place of a value
+                amongColumns[amongColumns.count - 1] = true
+            case "from":
+                amongColumns[amongColumns.count - 1] = false
+            case "union":
+                missing.all = true
+            case "left", "right", "full":
+                let join = word(i + 1) == "outer" ? i + 2 : i + 1
+                guard word(join) == "join" else { continue }
+                // Only the joined table's rows may be missing; a quoted name is no token, so what follows it would be taken for the name.
+                let name = word(join + 1)
+                if w == "left", tokens.indices.contains(join + 1), isWordToken(tokens[join + 1]),
+                   !["on", "using", "as", "main", "temp"].contains(name) {
+                    missing.tables.insert(name)
+                } else {
+                    missing.all = true
+                }
+            default: break
+            }
+        }
+        return missing
     }
 
     private func columnMetadata(
