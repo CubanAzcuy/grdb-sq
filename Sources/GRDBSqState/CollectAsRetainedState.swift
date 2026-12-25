@@ -25,9 +25,12 @@ public func collectAsRetainedStateWithLifecycle<
     line: UInt = #line,
     column: UInt = #column
 ) -> MutableState<[Record]> {
+    // Another query starts with what the last one showed, until its own answer is here (produceState keeps its value the same way).
+    let last = remember(file: file, line: line, column: column &+ 1) { UncheckedSendableBox(LastShown(initial)) }
     let cached = retain(query.cacheKey, file: file, line: line, column: column) {
-        mutableStateOf(initial)
+        mutableStateOf(last.value.value)
     }
+    last.value.value = cached.untrackedValue
     let lc = lifecycle ?? LocalLifecycle.current
     let stateBox = UncheckedSendableBox(cached)
     let lifecycleBox = UncheckedSendableBox(lc)
@@ -35,6 +38,7 @@ public func collectAsRetainedStateWithLifecycle<
         do {
             try await lifecycleBox.value.repeatOnLifecycle(state: .started) {
                 for try await rows in query.observeAll(in: db, scheduling: scheduling) {
+                    last.value.value = rows
                     if stateBox.value.untrackedValue != rows { stateBox.value.value = rows }
                 }
             }
@@ -60,9 +64,12 @@ public func collectOneAsRetainedStateWithLifecycle<
     line: UInt = #line,
     column: UInt = #column
 ) -> MutableState<Record?> {
+    // Another query starts with what the last one showed, until its own answer is here (produceState keeps its value the same way).
+    let last = remember(file: file, line: line, column: column &+ 1) { UncheckedSendableBox(LastShown(initial)) }
     let cached = retain(query.cacheKey, file: file, line: line, column: column) {
-        mutableStateOf(initial)
+        mutableStateOf(last.value.value)
     }
+    last.value.value = cached.untrackedValue
     let lc = lifecycle ?? LocalLifecycle.current
     let stateBox = UncheckedSendableBox(cached)
     let lifecycleBox = UncheckedSendableBox(lc)
@@ -70,6 +77,7 @@ public func collectOneAsRetainedStateWithLifecycle<
         do {
             try await lifecycleBox.value.repeatOnLifecycle(state: .started) {
                 for try await row in query.observeOne(in: db, scheduling: scheduling) {
+                    last.value.value = row
                     if stateBox.value.untrackedValue != row { stateBox.value.value = row }
                 }
             }
@@ -83,5 +91,10 @@ public func collectOneAsRetainedStateWithLifecycle<
 
 private struct UncheckedSendableBox<Value>: @unchecked Sendable {
     let value: Value
+    init(_ value: Value) { self.value = value }
+}
+
+private final class LastShown<Value> {
+    var value: Value
     init(_ value: Value) { self.value = value }
 }

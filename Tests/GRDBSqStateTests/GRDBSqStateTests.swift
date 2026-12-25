@@ -237,6 +237,33 @@ final class CollectAsRetainedStateTests: XCTestCase {
         composition2.dispose()
     }
 
+    /// Audit finding 042-17: typing in a search field does not empty the list in between.
+    @MainActor
+    func testAnotherQueryStartsWithTheRowsThatWereShown() async throws {
+        let db = try makeInMemoryDatabaseQueue()
+        try makeTable(db)
+        try insertRow(db, id: 1, name: "a")
+        try insertRow(db, id: 2, name: "b")
+        let lifecycle = Lifecycle(initial: .resumed), name = mutableStateOf("a"), box = CompositionBox()
+        var shown: [[Int64]] = []
+        let root = TestNode()
+        let recomposer = Recomposer()
+        let composition = Composition(rootNode: root, applier: TestApplier(root), recomposer: recomposer)
+        composition.setContent {
+            let query = SQLQuery<TestRow>(sql: "SELECT * FROM t WHERE name = '\(name.value)' ORDER BY id")
+            box.rowsState = collectAsRetainedStateWithLifecycle(query: query, in: db, lifecycle: lifecycle)
+            shown.append(box.rowsState!.value.map(\.id))
+        }
+        defer { composition.dispose() }
+        try await waitUntil { box.rowsState?.value.map(\.id) == [1] }
+        shown = []
+        name.value = "b"
+        Snapshot.sendApplyNotifications()
+        composition.recompose()
+        XCTAssertEqual(shown, [[1]], "the old rows until the new ones are here")
+        try await waitUntil { box.rowsState?.value.map(\.id) == [2] }
+    }
+
     @MainActor
     func testCollectOneReactsToFirstMatchingRow() async throws {
         let db = try makeInMemoryDatabaseQueue()
