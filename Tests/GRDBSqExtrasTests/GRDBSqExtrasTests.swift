@@ -78,6 +78,29 @@ final class GRDBSqExtrasTests: XCTestCase {
         XCTAssertEqual(remaining.map(\.entityId), ["2"])
     }
 
+    func testAChangeWaitsForAnOlderOneOfItsEntity() throws {
+        var migrator = DatabaseMigrator()
+        SyncOutbox.registerMigrations(in: &migrator)
+        let queue = try makeInMemoryDatabaseQueue()
+        try migrator.migrate(queue)
+        for operation in ["update", "delete"] {
+            try SyncOutbox.enqueue(SyncOutboxRecord(entityType: "Note", entityId: "1", operation: operation, payload: Data(), createdAt: 1, nextRetryAt: 1), in: queue)
+        }
+        let first = try XCTUnwrap(SyncOutbox.fetchReady(queue, now: 1).first?.id)
+        try SyncOutbox.markAttemptFailed(queue, id: first, nextRetryAt: 50)
+        XCTAssertTrue(try SyncOutbox.fetchReady(queue, now: 2).isEmpty)
+        XCTAssertEqual(try SyncOutbox.fetchReady(queue, now: 50).map(\.operation), ["update", "delete"])
+    }
+
+    func testTheChosenSynchronousModeReachesTheWriter() throws {
+        var options = DatabaseOptions()
+        options.synchronousMode = "FULL"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pool = try makeDatabasePool(at: folder.appendingPathComponent("db").path, options: options)
+        XCTAssertEqual(try pool.writeWithoutTransaction { try Int.fetchOne($0, sql: "PRAGMA synchronous") }, 2)
+    }
+
     // MARK: - EntityCache
 
     func testEntityCacheUpsertETagAndExpiryPurge() throws {

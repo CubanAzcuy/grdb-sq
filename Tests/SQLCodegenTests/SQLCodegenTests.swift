@@ -241,6 +241,11 @@ final class SQLCodegenTests: XCTestCase {
         ])
     }
 
+    func testWindowsLineEndingsAndAssignedValues() throws {
+        let sql = "CREATE TABLE t (id TEXT PRIMARY KEY NOT NULL, note TEXT);\r\n-- a comment\r\nput:\r\nUPDATE t SET note = :note WHERE id = :id;\r\n"
+        XCTAssertEqual(try validated(sql).map { $0.parameters.map { "\($0.name): \($0.swiftType)" } }, [["note: String?", "id: String"]])
+    }
+
     func testAnAliasNamesTheProperty() throws {
         let tables = "CREATE TABLE a (id TEXT NOT NULL);\nCREATE TABLE b (id TEXT NOT NULL);\n"
         let columns = try XCTUnwrap(try validated(tables + "both:\nSELECT a.id, b.id AS other_id FROM a, b;").first).columns
@@ -369,8 +374,8 @@ final class SQLCodegenTests: XCTestCase {
         XCTAssertTrue(output.contains("public static func search(section: String, text: any DatabaseValueConvertible & Sendable) -> SQLQuery<SearchRow>"))
         XCTAssertTrue(output.contains("\"section\": section, \"text\": text"))
         XCTAssertTrue(output.contains("public static func toggleFavorite(id: String) -> SQLStatement"))
-        XCTAssertTrue(output.contains("public static func toggleFavorite(_ db: Database, id: String) throws"))
-        XCTAssertTrue(output.contains("try db.execute(sql: \"UPDATE media_item"))
+        XCTAssertTrue(output.contains("public static func toggleFavorite(_ _db: Database, id: String) throws"))
+        XCTAssertTrue(output.contains("try _db.execute(sql: \"UPDATE media_item"))
     }
 
     func testEmitGeneratedMigrations() throws {

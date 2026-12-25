@@ -63,6 +63,7 @@ final class RuntimeCoreTests: XCTestCase {
         XCTAssertNotEqual(SQLQuery<TestRow>(sql: "SELECT ?, ?", arguments: ["a", "b"]).cacheKey,
                           SQLQuery<TestRow>(sql: "SELECT ?, ?", arguments: ["b", "a"]).cacheKey)
         XCTAssertNotEqual(SQLQuery<TestRow>(sql: "SELECT ?", arguments: [1]).cacheKey, SQLQuery<TestRow>(sql: "SELECT ?", arguments: ["1"]).cacheKey)
+        XCTAssertNotEqual(SQLQuery<TestRow>(sql: "SELECT ?", arguments: [Data([1])]).cacheKey, SQLQuery<TestRow>(sql: "SELECT ?", arguments: [Data([2])]).cacheKey)
     }
 
     func testSQLQueryFetchAllFetchOneFetchCount() throws {

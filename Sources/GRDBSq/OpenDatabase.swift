@@ -56,7 +56,10 @@ public func makeDatabasePool(at path: String, options: DatabaseOptions = Databas
     let fileURL = URL(fileURLWithPath: path, isDirectory: false)
     let directory = fileURL.deletingLastPathComponent()
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    return try DatabasePool(path: fileURL.path, configuration: makeGRDBConfiguration(options))
+    let pool = try DatabasePool(path: fileURL.path, configuration: makeGRDBConfiguration(options))
+    // GRDB sets NORMAL on the writer as it turns WAL on, after the connection was prepared: the chosen mode again.
+    try pool.writeWithoutTransaction { try $0.execute(sql: "PRAGMA synchronous = \(options.synchronousMode)") }
+    return pool
 }
 
 /// Creates a fast in-memory `DatabaseQueue` for unit tests and previews.

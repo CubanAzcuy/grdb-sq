@@ -11,8 +11,14 @@ public struct SQLQuery<Record: FetchableRecord & Sendable>: Sendable {
         for part in Mirror(reflecting: arguments).children {
             if let v = part.value as? [String: DatabaseValue] { named = v } else if let v = part.value as? [DatabaseValue] { values = v }
         }
-        let parts = values.map(\.description) + named.keys.sorted().map { "\($0): \(named[$0]!)" }
+        let parts = values.map(Self.keyText) + named.keys.sorted().map { "\($0): \(Self.keyText(named[$0]!))" }
         return sql + "#[" + parts.joined(separator: ", ") + "]"
+    }
+
+    /// A blob's own description is only its length, which every identifier of one size shares.
+    private static func keyText(_ value: DatabaseValue) -> String {
+        if case .blob(let data) = value.storage { return "x'\(data.base64EncodedString())'" }
+        return value.description
     }
 
     public init(sql: String, arguments: StatementArguments = StatementArguments()) {

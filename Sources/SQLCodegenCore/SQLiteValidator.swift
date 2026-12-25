@@ -278,8 +278,8 @@ public struct SQLiteValidator {
         let columns = Self.columnCandidates(tokens: tokens, param: param)
         guard !columns.isEmpty else { return nil }
         let tables = Self.tableCandidates(tokens)
-        // What is inserted may be missing where the column allows it; what is compared with NULL finds nothing.
-        let inserted = Set(Self.insertColumnParams(tokens).filter { $0.param == param }.map(\.column))
+        // What is written may be missing where the column allows it; what is compared with NULL finds nothing.
+        let inserted = Set((Self.insertColumnParams(tokens) + Self.setColumnParams(tokens)).filter { $0.param == param }.map(\.column))
         for column in columns {
             for table in tables {
                 if let metadata = columnMetadata(db, database: "main", table: table, column: column),
@@ -317,7 +317,7 @@ public struct SQLiteValidator {
     /// Words, parameters and marks; a quoted name with its quotes, and `#` for a number or a text.
     static func tokenize(_ sql: String) -> [String] {
         var tokens: [String] = []
-        let chars = Array(sql)
+        let chars = Array(sql.replacingOccurrences(of: "\r\n", with: "\n"))
         var i = 0
         while i < chars.count {
             let c = chars[i]
@@ -409,6 +409,24 @@ public struct SQLiteValidator {
                 guard cursor < tokens.count, tokens[cursor] == "," else { break }
                 cursor += 1
             }
+        }
+        return result
+    }
+
+    /// `(column, param)` pairs from `SET column = :param`, of an UPDATE or an upsert, where the parameter is all of the value.
+    static func setColumnParams(_ tokens: [String]) -> [(column: String, param: String)] {
+        var result: [(column: String, param: String)] = [], assigning = false, depth = 0
+        let ends = [",", "where", "from", "returning", ";"]
+        for (i, token) in tokens.enumerated() {
+            let word = token.lowercased()
+            if token == "(" { depth += 1 } else if token == ")" { depth -= 1 }
+            guard depth == 0 else { continue }
+            if word == "set" { assigning = true } else if ["where", "from", "returning", ";"].contains(word) { assigning = false }
+            guard assigning, i >= 3, isParamToken(token), tokens[i - 1] == "=",
+                  tokens[i - 3] == "," || tokens[i - 3].lowercased() == "set",
+                  i + 1 == tokens.count || ends.contains(tokens[i + 1].lowercased()),
+                  let column = name(tokens[i - 2]) else { continue }
+            result.append((column, paramName(token)))
         }
         return result
     }

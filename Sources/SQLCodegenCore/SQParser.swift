@@ -148,6 +148,7 @@ public struct SQParser {
                 line: 1,
                 message: "migration file name must be a plain number (e.g. '1.sqm'), got '\(stem)'")
         }
+        let content = content.replacingOccurrences(of: "\r\n", with: "\n")
 
         var name: String? = nil
         for line in content.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -227,7 +228,8 @@ struct SQScanner {
     var line: Int = 1
 
     init(content: String, file: String) {
-        self.chars = Array(content)
+        // "\r\n" is one Character, equal to neither: comments would swallow the file and lines go uncounted.
+        self.chars = Array(content.replacingOccurrences(of: "\r\n", with: "\n"))
         self.file = file
     }
 

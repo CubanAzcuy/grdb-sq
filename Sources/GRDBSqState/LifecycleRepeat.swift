@@ -35,7 +35,13 @@ public extension Lifecycle {
         }
 
         func launchChild() {
-            childBox.task = Task { @MainActor in try await block() }
+            childBox.task = Task { @MainActor in
+                do { try await block() } catch {
+                    // A failure ends the watching at once, so it is rethrown now and not only at the next stop.
+                    if !(error is CancellationError) { childBox.continuation?.finish() }
+                    throw error
+                }
+            }
         }
         func cancelChild() async throws {
             guard let running = childBox.task else { return }

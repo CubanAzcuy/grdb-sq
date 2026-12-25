@@ -103,8 +103,9 @@ public struct SwiftEmitter {
             out.append("            arguments: \(argumentsLiteral))")
             out.append("    }")
             out.append("")
-            out.append("    public static func \(name)(_ db: Database, \(params)) throws {")
-            out.append("        try db.execute(sql: \"\(sqlLiteral)\", arguments: \(argumentsLiteral))")
+            // `_db`: a parameter of the statement may be called `db`.
+            out.append("    public static func \(name)(_ _db: Database, \(params)) throws {")
+            out.append("        try _db.execute(sql: \"\(sqlLiteral)\", arguments: \(argumentsLiteral))")
             out.append("    }")
         }
         out.append("")
@@ -137,8 +138,8 @@ public struct SwiftEmitter {
     }
 
     private static func assignmentName(_ column: SQLiteValidator.SQLColumn) -> String {
-        let name = column.swiftName
-        return SQLiteValidator.isSwiftKeyword(name) ? "self.`\(name)`" : name
+        // Through `self`: a column may be called `row`, as the initializer's parameter is.
+        "self." + escaped(column.swiftName)
     }
 
     private static func escaped(_ name: String) -> String {

@@ -57,22 +57,29 @@ public enum SyncOutbox {
     /// Transactionally inserts `record` into the outbox.
     public static func enqueue(_ record: SyncOutboxRecord, in writer: any DatabaseWriter) throws {
         try writer.write { db in
-            try record.insert(db)
+            try enqueue(record, db)
         }
     }
 
-    /// Records whose `nextRetryAt` has arrived, oldest first.
+    /// Inserts `record` within the caller's transaction, so that a change and its outbox entry are stored together or not at all.
+    public static func enqueue(_ record: SyncOutboxRecord, _ db: Database) throws {
+        try record.insert(db)
+    }
+
+    /// Records whose `nextRetryAt` has arrived, oldest first. A record waits while an older one of the same entity
+    /// is still waiting for its retry, so changes to one entity are sent in the order they were made.
     public static func fetchReady(
         _ reader: any DatabaseReader,
         now: Int64,
         limit: Int = 50
     ) throws -> [SyncOutboxRecord] {
         try reader.read { db in
-            try SyncOutboxRecord
-                .filter(Column("nextRetryAt") <= now)
-                .order(Column("nextRetryAt"), Column("id"))
-                .limit(limit)
-                .fetchAll(db)
+            try SyncOutboxRecord.fetchAll(db, sql: """
+                SELECT * FROM sync_outbox AS o WHERE o.nextRetryAt <= ? AND NOT EXISTS (
+                    SELECT 1 FROM sync_outbox AS p WHERE p.entityType = o.entityType AND p.entityId = o.entityId
+                    AND p.id < o.id AND p.nextRetryAt > ?)
+                ORDER BY o.id LIMIT ?
+                """, arguments: [now, now, limit])
         }
     }
 

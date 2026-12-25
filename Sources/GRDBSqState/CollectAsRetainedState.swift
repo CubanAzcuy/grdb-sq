@@ -44,9 +44,11 @@ public func collectAsRetainedStateWithLifecycle<
                     if stateBox.value.untrackedValue != rows { stateBox.value.value = rows }
                 }
             }
+        } catch is CancellationError {
+            // The composition left.
         } catch {
-            // Either cancelled (composition left / lifecycle destroyed) or a database error
-            // while observing; a LaunchedEffect block cannot throw, so the effect just stops.
+            // A LaunchedEffect block cannot throw: the effect stops, and says why.
+            print("GRDBSqState: observing stopped: \(error) (\(query.sql))")
         }
     }
     return cached
@@ -85,9 +87,11 @@ public func collectOneAsRetainedStateWithLifecycle<
                     if stateBox.value.untrackedValue != row { stateBox.value.value = row }
                 }
             }
+        } catch is CancellationError {
+            // The composition left.
         } catch {
-            // Either cancelled (composition left / lifecycle destroyed) or a database error
-            // while observing; a LaunchedEffect block cannot throw, so the effect just stops.
+            // A LaunchedEffect block cannot throw: the effect stops, and says why.
+            print("GRDBSqState: observing stopped: \(error) (\(query.sql))")
         }
     }
     return cached
