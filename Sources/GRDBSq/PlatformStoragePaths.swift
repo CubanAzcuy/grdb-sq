@@ -48,6 +48,12 @@ public enum PlatformStoragePaths {
         return root + "/" + appName
     }
 
+    /// Linux: XDG_CACHE_HOME, for what may be thrown away.
+    static func xdgCacheDirectory(appName: String, environment: [String: String], home: String) -> String {
+        let set = environment["XDG_CACHE_HOME"].flatMap { $0.hasPrefix("/") ? $0 : nil }
+        return (set ?? home + "/.cache") + "/" + appName
+    }
+
     /// Resolves and creates (if needed) the directory for `appName`, returning
     /// the URL of `<directory>/<fileName>`.
     public static func databaseURL(
@@ -84,28 +90,37 @@ public enum PlatformStoragePaths {
         )
         directory = base.appendingPathComponent(appName, isDirectory: true)
         #else
-        let path = xdgDirectory(appName: appName, environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(),
-                                state: role == .index || isRexTerminal)
+        let path = role == .cache
+            ? xdgCacheDirectory(appName: appName, environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory())
+            : xdgDirectory(appName: appName, environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(),
+                           state: role == .index || isRexTerminal)
         directory = URL(fileURLWithPath: path, isDirectory: true)
         #endif
         #endif
 
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        let fileURL = directory.appendingPathComponent(fileName, isDirectory: false)
-
         #if canImport(Darwin)
+        // A cache database has a folder of its own, kept out of backups as a whole: SQLite's `-wal` and `-shm` files come
+        // and go beside it.
         if role == .cache {
-            if !FileManager.default.fileExists(atPath: fileURL.path) {
-                FileManager.default.createFile(atPath: fileURL.path, contents: nil)
-            }
-            var backupExcludedURL = fileURL
+            var cache = directory.appendingPathComponent("cache", isDirectory: true)
+            try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
             var resourceValues = URLResourceValues()
             resourceValues.isExcludedFromBackup = true
-            try? backupExcludedURL.setResourceValues(resourceValues)
+            try? cache.setResourceValues(resourceValues)
+            // One made before the folder moves in.
+            for suffix in ["", "-wal", "-shm"] {
+                let old = directory.appendingPathComponent(fileName + suffix, isDirectory: false)
+                let new = cache.appendingPathComponent(fileName + suffix, isDirectory: false)
+                if FileManager.default.fileExists(atPath: old.path), !FileManager.default.fileExists(atPath: new.path) {
+                    try? FileManager.default.moveItem(at: old, to: new)
+                }
+            }
+            return cache.appendingPathComponent(fileName, isDirectory: false)
         }
         #endif
 
-        return fileURL
+        return directory.appendingPathComponent(fileName, isDirectory: false)
     }
 }

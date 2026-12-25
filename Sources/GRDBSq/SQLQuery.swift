@@ -66,6 +66,34 @@ public struct SQLQuery<Record: FetchableRecord & Sendable>: Sendable {
     }
 }
 
+/// Records that compare: an unchanged result of a tracked table's write isn't delivered again, and the comparison is made
+/// off the main thread.
+extension SQLQuery where Record: Equatable {
+    public func observeAll(
+        in reader: any DatabaseReader,
+        scheduling: some ValueObservationScheduler = .async(onQueue: .main)
+    ) -> GRDB.AsyncValueObservation<[Record]> {
+        let sql = self.sql
+        let arguments = self.arguments
+        return ValueObservation
+            .tracking { db in try Record.fetchAll(db, sql: sql, arguments: arguments) }
+            .removeDuplicates()
+            .values(in: reader, scheduling: scheduling)
+    }
+
+    public func observeOne(
+        in reader: any DatabaseReader,
+        scheduling: some ValueObservationScheduler = .async(onQueue: .main)
+    ) -> GRDB.AsyncValueObservation<Record?> {
+        let sql = self.sql
+        let arguments = self.arguments
+        return ValueObservation
+            .tracking { db in try Record.fetchOne(db, sql: sql, arguments: arguments) }
+            .removeDuplicates()
+            .values(in: reader, scheduling: scheduling)
+    }
+}
+
 /// A typed write statement.
 public struct SQLStatement: Sendable {
     public let sql: String
@@ -81,7 +109,7 @@ public struct SQLStatement: Sendable {
     }
 }
 
-/// `EXPLAIN QUERY PLAN` helpers used by tests and the codegen validator.
+/// `EXPLAIN QUERY PLAN` helpers used by tests.
 public enum QueryPlanInspector {
     public struct QueryPlanRow: Equatable, Sendable {
         public let id: Int
@@ -122,6 +150,9 @@ public enum QueryPlanInspector {
         for planRow in try explainQueryPlan(db, sql: sql, arguments: arguments) {
             guard planRow.detail.hasPrefix("SCAN") else { continue }
             if planRow.detail.contains("USING") { continue }
+            // Not tables read from end to end: a constant row, a subquery's result, a virtual table with an index of its own.
+            if planRow.detail.contains("VIRTUAL TABLE INDEX") || planRow.detail.hasPrefix("SCAN CONSTANT ROW")
+                || planRow.detail.hasPrefix("SCAN SUBQUERY") { continue }
             return false
         }
         return true

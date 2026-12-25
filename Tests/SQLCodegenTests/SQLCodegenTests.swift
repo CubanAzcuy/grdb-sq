@@ -392,3 +392,17 @@ final class SQLCodegenTests: XCTestCase {
         XCTAssertTrue(output.contains("sql: \"-- create media tables\\nCREATE TABLE media_item"))
     }
 }
+
+final class ParserAndTypeTests: XCTestCase {
+    func testAStringLiteralAtTheEndOfAFileIsAnUnterminatedStatementNotACrash() {
+        XCTAssertThrowsError(try SQParser().parseSQ(content: "q:\nSELECT 'x'", file: "A.sq"))
+    }
+
+    func testDeclaredTypesWithoutAnAffinityOfTheirOwn() {
+        XCTAssertEqual(SQLiteValidator.swiftType(forDeclaredType: "INTEGER AS Boolean"), "Bool")
+        XCTAssertEqual(SQLiteValidator.swiftType(forDeclaredType: "DATETIME"), "Date")
+        XCTAssertEqual(SQLiteValidator.swiftType(forDeclaredType: "NUMERIC"), "Double")
+        XCTAssertEqual(SQLiteValidator.swiftType(forDeclaredType: "INTEGER"), "Int64")
+    }
+}
+

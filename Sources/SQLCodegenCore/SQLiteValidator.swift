@@ -137,7 +137,7 @@ public struct SQLiteValidator {
         var seen: Set<String> = []
         var parameters: [SqlParameter] = []
         for index in 1...count {
-            guard let nameC = sqlite3_bind_parameter_name(handle, index) else {
+            guard let nameC = sqlite3_bind_parameter_name(handle, index), nameC.pointee != UInt8(ascii: "?") else {      // `?1` has a name
                 throw SQLCodegenError.sqlError(
                     file: statement.file, line: statement.line, statement: statement.sql,
                     message: "unnamed parameter \(index) ('?') is not supported; use a named parameter like :param")
@@ -558,14 +558,16 @@ public struct SQLiteValidator {
 
     /// Declared SQLite affinity -> Swift type
     /// (`TEXT` -> `String`, `INT`/`INTEGER` -> `Int64`,
-    /// `REAL`/`FLOAT`/`DOUBLE` -> `Double`, `BLOB` -> `Data`).
+    /// `REAL`/`FLOAT`/`DOUBLE`/`NUMERIC` -> `Double`, `BLOB` -> `Data`, `BOOLEAN` -> `Bool`, `DATE`/`DATETIME` -> `Date`).
     static func swiftType(forDeclaredType declaredType: String?) -> String? {
         guard let declaredType, !declaredType.isEmpty else { return nil }
         let up = declaredType.uppercased()
+        if up.contains("BOOL") { return "Bool" }          // also SQLDelight's `INTEGER AS Boolean`
+        if up.contains("DATE") || up.contains("TIMESTAMP") { return "Date" }
         if up.contains("INT") { return "Int64" }
         if up.contains("CHAR") || up.contains("CLOB") || up.contains("TEXT") { return "String" }
         if up.contains("BLOB") { return "Data" }
-        if up.contains("REAL") || up.contains("FLOA") || up.contains("DOUB") { return "Double" }
+        if up.contains("REAL") || up.contains("FLOA") || up.contains("DOUB") || up.contains("NUMERIC") || up.contains("DECIMAL") { return "Double" }
         return nil
     }
 }

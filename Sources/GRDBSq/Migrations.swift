@@ -7,6 +7,9 @@ public struct SQLMigration: Sendable, Equatable {
     public let version: Int
     public let sql: String
 
+    /// The file's name where `identifier` differs from it.
+    var fileName: String?
+
     public init(identifier: String, version: Int, sql: String) {
         self.identifier = identifier
         self.version = version
@@ -32,7 +35,10 @@ public enum MigrationRunner {
             let leadingDigits = stem.prefix(while: \.isNumber)
             guard !leadingDigits.isEmpty, let version = Int(leadingDigits) else { continue }
             let sql = try String(contentsOf: url, encoding: .utf8)
-            migrations.append(SQLMigration(identifier: url.lastPathComponent, version: version, sql: sql))
+            // Named as the generator names it (`01.sqm` is `1.sqm`), so that moving to `GeneratedMigrations` runs nothing twice.
+            var migration = SQLMigration(identifier: stem == leadingDigits ? "\(version).sqm" : url.lastPathComponent, version: version, sql: sql)
+            if migration.identifier != url.lastPathComponent { migration.fileName = url.lastPathComponent }
+            migrations.append(migration)
         }
 
         return migrations.sorted { ($0.version, $0.identifier) < ($1.version, $1.identifier) }
@@ -47,6 +53,9 @@ public enum MigrationRunner {
         migrator.eraseDatabaseOnSchemaChange = eraseOnSchemaChange
         for migration in migrations {
             migrator.registerMigration(migration.identifier) { db in
+                // Already run under its file's name, as it was recorded before.
+                if let fileName = migration.fileName,
+                   try Int.fetchOne(db, sql: "SELECT 1 FROM grdb_migrations WHERE identifier = ?", arguments: [fileName]) != nil { return }
                 try db.execute(sql: migration.sql)
             }
         }

@@ -366,7 +366,7 @@ struct SQScanner {
                     sql.append(quote)
                     advance()
                     if quote == c {
-                        if current == c {
+                        if !isAtEnd && current == c {          // the quote may end the file
                             sql.append(current)
                             advance()
                         } else {

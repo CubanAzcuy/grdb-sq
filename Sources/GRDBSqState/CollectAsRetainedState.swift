@@ -41,7 +41,7 @@ public func collectAsRetainedStateWithLifecycle<
             try await lifecycleBox.value.repeatOnLifecycle(state: .started) {
                 for try await rows in query.observeAll(in: db, scheduling: scheduling) {
                     last.value.value = rows
-                    if stateBox.value.untrackedValue != rows { stateBox.value.value = rows }
+                    stateBox.value.value = rows          // the state compares by itself
                 }
             }
         } catch is CancellationError {
@@ -84,7 +84,7 @@ public func collectOneAsRetainedStateWithLifecycle<
             try await lifecycleBox.value.repeatOnLifecycle(state: .started) {
                 for try await row in query.observeOne(in: db, scheduling: scheduling) {
                     last.value.value = row
-                    if stateBox.value.untrackedValue != row { stateBox.value.value = row }
+                    stateBox.value.value = row
                 }
             }
         } catch is CancellationError {

@@ -64,8 +64,11 @@ do {
         fail("\(right.name): error: duplicate migration version \(right.version)")
     }
 
+    // Tables before the rest: an index or view of one file may name a table of a later one.
+    let schema = files.flatMap(\.schemaStatements)
+    func isTable(_ s: SQSchemaStatement) -> Bool { s.sql.range(of: #"(?i)\bcreate\s+(virtual\s+)?table\b"#, options: .regularExpression) != nil }
     let validated = try SQLiteValidator().validate(
-        schema: files.flatMap(\.schemaStatements),
+        schema: schema.filter(isTable) + schema.filter { !isTable($0) },
         named: files.flatMap(\.namedStatements),
         migrations: migrations)
 

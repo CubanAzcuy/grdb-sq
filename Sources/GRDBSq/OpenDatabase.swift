@@ -10,6 +10,7 @@ public struct DatabaseOptions: Sendable {
     public var tempStoreMemory: Bool = true
     public var slowQueryThresholdMs: Double? = 16.0
     public var onSlowQuery: (@Sendable (String, Double) -> Void)? = nil
+    /// Not read: `makeMigrator(eraseOnSchemaChange:)` is the switch that works.
     public var eraseDatabaseOnSchemaChange: Bool = false
 
     public init() {}

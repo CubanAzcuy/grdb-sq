@@ -36,6 +36,16 @@ public final class AppDatabase: Sendable {
         )
         try (cacheMigrator ?? DatabaseMigrator()).migrate(cacheWriter)
 
+        #if canImport(Darwin)
+        // Out of backups. Marked with the pool open, when the `-wal` and `-shm` files exist.
+        for name in ["cache.sqlite", "cache.sqlite-wal", "cache.sqlite-shm"] {
+            var url = directory.appendingPathComponent(name, isDirectory: false)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? url.setResourceValues(values)
+        }
+        #endif
+
         self.init(userWriter: userWriter, cacheWriter: cacheWriter)
     }
 
@@ -53,13 +63,15 @@ public final class AppDatabase: Sendable {
         return AppDatabase(userWriter: userWriter, cacheWriter: cacheWriter)
     }
 
-    /// Responds to memory pressure by shrinking both writers (`PRAGMA shrink_memory`).
+    /// Responds to memory pressure by giving back the connections' caches, the readers' too. Away from the calling thread,
+    /// which is the main one and would wait for a running write.
     public func releaseMemory() {
-        try? userWriter.write { db in
-            try db.execute(sql: "PRAGMA shrink_memory")
-        }
-        try? cacheWriter.write { db in
-            try db.execute(sql: "PRAGMA shrink_memory")
+        let writers: [any DatabaseWriter] = [userWriter, cacheWriter]
+        DispatchQueue.global(qos: .utility).async {
+            for writer in writers {
+                if let pool = writer as? DatabasePool { pool.releaseMemory() }
+                else if let queue = writer as? DatabaseQueue { queue.releaseMemory() }
+            }
         }
     }
 }

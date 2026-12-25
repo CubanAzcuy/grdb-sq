@@ -58,6 +58,7 @@ public extension Lifecycle {
             launchChild()
         }
 
+        let stop = childBox.continuation!
         try await withTaskCancellationHandler {
             for await _ in events {
                 if Task.isCancelled || currentStateUntracked == .destroyed {
@@ -71,8 +72,7 @@ public extension Lifecycle {
             }
             try await cancelChild()
         } onCancel: {
-            childBox.task?.cancel()
-            childBox.continuation?.finish()
+            stop.finish()          // only this, on whatever thread cancels: the loop ends and cancels the child on the main actor
         }
     }
 }

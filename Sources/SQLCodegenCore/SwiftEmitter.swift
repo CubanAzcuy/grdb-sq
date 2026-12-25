@@ -23,8 +23,13 @@ public struct SwiftEmitter {
         for statement in validated {
             grouped[SQParser.moduleName(forFile: statement.statement.file), default: []].append(statement)
         }
-        for file in files {
-            emitFile(file, statements: grouped[file.moduleName] ?? [], into: &out)
+        // Files of one name (`a/Media.sq`, `Media.sql`) are one enum.
+        var seen = Set<String>()
+        for file in files where seen.insert(file.moduleName).inserted {
+            let parts = files.filter { $0.moduleName == file.moduleName }
+            let whole = SQFile(moduleName: file.moduleName, schemaStatements: parts.flatMap(\.schemaStatements),
+                               namedStatements: parts.flatMap(\.namedStatements))
+            emitFile(whole, statements: grouped[file.moduleName] ?? [], into: &out)
         }
         if !migrations.isEmpty {
             emitMigrations(migrations, into: &out)

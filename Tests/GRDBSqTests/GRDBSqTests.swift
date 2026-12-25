@@ -223,27 +223,53 @@ final class RuntimeCoreTests: XCTestCase {
     // MARK: - PlatformStoragePaths
 
     func testPlatformStoragePathRoles() throws {
+        let app = "GRDBSqPathTests-\(UUID().uuidString)"
         let user = try PlatformStoragePaths.databaseURL(
-            appName: "GRDBSqPathTests", fileName: "user.sqlite", role: .user
+            appName: app, fileName: "user.sqlite", role: .user
         )
         XCTAssertEqual(user.lastPathComponent, "user.sqlite")
-        XCTAssertTrue(user.path.hasSuffix("GRDBSqPathTests/user.sqlite"))
+        XCTAssertTrue(user.path.hasSuffix(app + "/user.sqlite"))
 
         let cache = try PlatformStoragePaths.databaseURL(
-            appName: "GRDBSqPathTests", fileName: "cache.sqlite", role: .cache
+            appName: app, fileName: "cache.sqlite", role: .cache
         )
         XCTAssertEqual(cache.lastPathComponent, "cache.sqlite")
 
         let index = try PlatformStoragePaths.databaseURL(
-            appName: "GRDBSqPathTests", fileName: "index.sqlite", role: .index
+            appName: app, fileName: "index.sqlite", role: .index
         )
         XCTAssertEqual(index.lastPathComponent, "index.sqlite")
 
         #if canImport(Darwin)
         XCTAssertTrue(user.path.contains("Application Support"))
         XCTAssertTrue(cache.path.contains("Application Support"))
-        let values = try cache.resourceValues(forKeys: [.isExcludedFromBackupKey])
-        XCTAssertEqual(values.isExcludedFromBackup, true)
+        // The folder, so that SQLite's files beside the database are covered.
+        let folder = cache.deletingLastPathComponent()
+        XCTAssertNotEqual(folder, user.deletingLastPathComponent())
+        XCTAssertEqual(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        try FileManager.default.removeItem(at: user.deletingLastPathComponent())
         #endif
+    }
+
+    func testUsesIndexLetsAConstantRowAndAFullTextSearchPass() throws {
+        let queue = try DatabaseQueue()
+        try queue.write { db in
+            try db.execute(sql: "CREATE VIRTUAL TABLE words USING fts5(text)")
+            XCTAssertTrue(try QueryPlanInspector.usesIndex(db, sql: "SELECT 1"))
+            XCTAssertTrue(try QueryPlanInspector.usesIndex(db, sql: "SELECT * FROM words WHERE words MATCH 'a'"))
+        }
+    }
+
+    func testAMigrationRecordedUnderItsFilesNameDoesNotRunAgain() throws {
+        let directory = freshTempDirectory("sqm-names")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try "CREATE TABLE a (id INTEGER)".write(to: directory.appendingPathComponent("01.sqm"), atomically: true, encoding: .utf8)
+        let migrations = try MigrationRunner.loadMigrations(from: directory)
+        XCTAssertEqual(migrations.map(\.identifier), ["1.sqm"])
+        let queue = try DatabaseQueue()
+        var old = DatabaseMigrator()
+        old.registerMigration("01.sqm") { try $0.execute(sql: "CREATE TABLE a (id INTEGER)") }
+        try old.migrate(queue)
+        XCTAssertNoThrow(try MigrationRunner.makeMigrator(migrations: migrations).migrate(queue))
     }
 }
