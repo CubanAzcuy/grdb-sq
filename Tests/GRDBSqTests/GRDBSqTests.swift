@@ -56,6 +56,15 @@ final class RuntimeCoreTests: XCTestCase {
 
     // MARK: - SQLQuery
 
+    /// Audit finding 042-7: a dictionary holds its keys in another order each time.
+    func testTheCacheKeyIsTheSameForTheSameArguments() {
+        let kept = (0..<300).map { _ in SQLQuery<TestRow>(sql: "SELECT :a, :b, :c", arguments: ["a": 1, "b": "x, y", "c": nil]) }
+        XCTAssertEqual(Set(kept.map(\.cacheKey)).count, 1)
+        XCTAssertNotEqual(SQLQuery<TestRow>(sql: "SELECT ?, ?", arguments: ["a", "b"]).cacheKey,
+                          SQLQuery<TestRow>(sql: "SELECT ?, ?", arguments: ["b", "a"]).cacheKey)
+        XCTAssertNotEqual(SQLQuery<TestRow>(sql: "SELECT ?", arguments: [1]).cacheKey, SQLQuery<TestRow>(sql: "SELECT ?", arguments: ["1"]).cacheKey)
+    }
+
     func testSQLQueryFetchAllFetchOneFetchCount() throws {
         let queue = try makeInMemoryDatabaseQueue()
         try queue.write { db in

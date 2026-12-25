@@ -303,6 +303,13 @@ public struct SQLiteValidator {
         String(token.dropFirst())
     }
 
+    /// The name a word or a quoted name stands for.
+    private static func name(_ token: String) -> String? {
+        if isWordToken(token) { return token }
+        guard let first = token.first, first == "\"" || first == "`" || first == "[", token.count > 2 else { return nil }
+        return String(token.dropFirst().dropLast())
+    }
+
     private static func isWordToken(_ token: String) -> Bool {
         token.first.map { SQScanner.isIdentifierStart($0) } ?? false
     }
@@ -373,10 +380,10 @@ public struct SQLiteValidator {
             guard index + 2 < tokens.count, tokens[index + 1] == "=" else { continue }
             let left = tokens[index]
             let right = tokens[index + 2]
-            if isParamToken(left) && isWordToken(right) {
-                result.append((right, paramName(left)))
-            } else if isParamToken(right) && isWordToken(left) {
-                result.append((left, paramName(right)))
+            if isParamToken(left), let column = name(right) {
+                result.append((column, paramName(left)))
+            } else if isParamToken(right), let column = name(left) {
+                result.append((column, paramName(right)))
             }
         }
         return result
@@ -395,8 +402,8 @@ public struct SQLiteValidator {
             cursor += 1
             while cursor < tokens.count, tokens[cursor] == "(" {
                 let (values, next) = listItems(tokens, from: cursor)
-                for (column, value) in zip(columns, values) where column.count == 1 && value.count == 1 && isParamToken(value[0]) {
-                    result.append((column[0].trimmingCharacters(in: CharacterSet(charactersIn: "\"`[]")), paramName(value[0])))
+                for (column, value) in zip(columns, values) where value.count == 1 && isParamToken(value[0]) {
+                    if let column = column.first.flatMap(name) { result.append((column, paramName(value[0]))) }
                 }
                 cursor = next
                 guard cursor < tokens.count, tokens[cursor] == "," else { break }
@@ -430,10 +437,9 @@ public struct SQLiteValidator {
         var result: [String] = []
         for index in 0..<tokens.count {
             guard keywords.contains(tokens[index].lowercased()), index + 1 < tokens.count else { continue }
-            let next = tokens[index + 1]
-            if isWordToken(next) && !result.contains(next) {
-                result.append(next)
-            }
+            // The database's name may come first.
+            let first = ["main", "temp"].contains(tokens[index + 1].lowercased()) && index + 2 < tokens.count ? index + 2 : index + 1
+            if let next = name(tokens[first]), !result.contains(next) { result.append(next) }
         }
         return result
     }
