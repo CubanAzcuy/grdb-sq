@@ -1,0 +1,12 @@
+CREATE TABLE media_item (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    seen BOOLEAN NOT NULL DEFAULT 0,
+    added DATETIME
+);
+
+insertItem:
+INSERT INTO media_item (id, title, seen, added) VALUES (:id, :title, :seen, :added);
+
+titled:
+SELECT id, title, seen, added FROM media_item WHERE title = :title;

@@ -93,6 +93,11 @@ let package = Package(
             dependencies: ["SQLCodegenTool"]
         ),
         .testTarget(
+            name: "SQLCodegenPluginTests",
+            dependencies: ["GRDBSq", .product(name: "GRDB", package: "GRDB.swift")],
+            plugins: ["SQLCodegenPlugin"]
+        ),
+        .testTarget(
             name: "GRDBSqTests",
             dependencies: [
                 "GRDBSq",

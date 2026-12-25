@@ -20,6 +20,11 @@ final class GRDBSqExtrasTests: XCTestCase {
         XCTAssertEqual(synchronous, 1) // NORMAL
 
         let app = try AppDatabase(at: directory)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("user.sqlite").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("cache.sqlite").path))
+        try await app.userWriter.write { try $0.execute(sql: "CREATE TABLE only_user (id INTEGER)") }
+        let shared = try await app.cacheWriter.read { try $0.tableExists("only_user") }
+        XCTAssertFalse(shared, "two databases")
         app.releaseMemory()
         try await app.userWriter.read { db in
             try db.execute(sql: "SELECT 1")
@@ -143,4 +148,31 @@ final class GRDBSqExtrasTests: XCTestCase {
         XCTAssertNil(try EntityCache.fetch("Note", id: "2", in: queue))
         XCTAssertNotNil(try EntityCache.fetch("Note", id: "1", in: queue))
     }
+
+    func testReadyChangesComeOldestFirstUpToTheLimit() throws {
+        var migrator = DatabaseMigrator()
+        SyncOutbox.registerMigrations(in: &migrator)
+        EntityCache.registerMigrations(in: &migrator)
+        let queue = try makeInMemoryDatabaseQueue()
+        try migrator.migrate(queue)
+        for (id, at) in [("1", Int64(10)), ("2", 20), ("3", 30)] {       // in the order they are made
+            try SyncOutbox.enqueue(SyncOutboxRecord(entityType: "Note", entityId: id, operation: "upsert", payload: Data(), createdAt: at, nextRetryAt: at), in: queue)
+        }
+        XCTAssertEqual(try SyncOutbox.fetchReady(queue, now: 1_000, limit: 10).map(\.entityId), ["1", "2", "3"])
+        XCTAssertEqual(try SyncOutbox.fetchReady(queue, now: 1_000, limit: 2).map(\.entityId), ["1", "2"])
+        // Expiring now is expired.
+        try EntityCache.upsert(EntityCacheRecord(typeName: "Note", id: "1", payload: Data(), expiresAt: 100, updatedAt: 1), in: queue)
+        try EntityCache.purgeExpired(queue, now: 100)
+        XCTAssertNil(try EntityCache.fetch("Note", id: "1", in: queue))
+    }
+
+    func testTheCallersMigratorsRun() throws {
+        var user = DatabaseMigrator(), cache = DatabaseMigrator()
+        user.registerMigration("u") { try $0.execute(sql: "CREATE TABLE u (id INTEGER)") }
+        cache.registerMigration("c") { try $0.execute(sql: "CREATE TABLE c (id INTEGER)") }
+        let app = try AppDatabase.inMemory(userMigrator: user, cacheMigrator: cache)
+        XCTAssertTrue(try app.userWriter.read { try $0.tableExists("u") })
+        XCTAssertTrue(try app.cacheWriter.read { try $0.tableExists("c") })
+    }
 }
+

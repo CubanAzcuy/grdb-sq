@@ -272,4 +272,34 @@ final class RuntimeCoreTests: XCTestCase {
         try old.migrate(queue)
         XCTAssertNoThrow(try MigrationRunner.makeMigrator(migrations: migrations).migrate(queue))
     }
+
+    func testAFailingMigrationLeavesNothingAndABrokenCheckIsFound() throws {
+        let bad = SQLMigration(identifier: "1.sqm", version: 1, sql: "CREATE TABLE a (id INTEGER); INSERT INTO missing VALUES (1);")
+        let queue = try makeInMemoryDatabaseQueue()
+        XCTAssertThrowsError(try MigrationRunner.makeMigrator(migrations: [bad]).migrate(queue))
+        XCTAssertFalse(try queue.read { try $0.tableExists("a") })
+        try queue.write { db in
+            try db.execute(sql: "CREATE TABLE c (v INTEGER CHECK (v > 0))")
+            try db.execute(sql: "PRAGMA ignore_check_constraints = ON")
+            try db.execute(sql: "INSERT INTO c VALUES (-1)")
+            try db.execute(sql: "PRAGMA ignore_check_constraints = OFF")       // or the check is skipped too
+        }
+        XCTAssertThrowsError(try queue.read { try MigrationRunner.verifyIntegrity($0) }) { XCTAssertTrue($0 is IntegrityCheckError) }
+    }
+
+    func testASlowQueryIsToldWithItsMilliseconds() throws {
+        final class Seen: @unchecked Sendable { var milliseconds: [Double] = [] }
+        let seen = Seen()
+        var options = DatabaseOptions()
+        options.slowQueryThresholdMs = 0
+        options.onSlowQuery = { _, ms in seen.milliseconds.append(ms) }
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pool = try makeDatabasePool(at: folder.appendingPathComponent("db").path, options: options)
+        // Some tens of milliseconds of work: seconds taken for milliseconds would be far below one.
+        _ = try pool.read { try Int.fetchOne($0, sql: "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500000) SELECT sum(i) FROM n") }
+        XCTAssertGreaterThan(seen.milliseconds.max() ?? 0, 1)
+    }
 }
+

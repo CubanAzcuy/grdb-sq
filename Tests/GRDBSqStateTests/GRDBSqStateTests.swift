@@ -92,8 +92,8 @@ final class RepeatOnLifecycleTests: XCTestCase {
     func testStartsCancelsRestartsAndExitsCleanlyOnDestroy() async throws {
         let lifecycle = Lifecycle(initial: .created)
         let counter = Counter()
-        let task = Task<Void, Never> {
-            try? await lifecycle.repeatOnLifecycle(state: .started) { @MainActor in
+        let task = Task<Void, Error> {
+            try await lifecycle.repeatOnLifecycle(state: .started) { @MainActor in
                 defer { counter.stopped += 1 }
                 counter.started += 1
                 while true {
@@ -102,8 +102,8 @@ final class RepeatOnLifecycleTests: XCTestCase {
             }
         }
 
-        // Still .created: nothing running yet.
-        await Task.yield()
+        // Still .created: nothing running yet, after the time it would take to start.
+        try await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertEqual(counter.started, 0)
 
         // .created -> .started: block starts.
@@ -121,7 +121,7 @@ final class RepeatOnLifecycleTests: XCTestCase {
 
         // .resumed -> .destroyed: repeatOnLifecycle completes cleanly.
         lifecycle.moveTo(.destroyed)
-        await task.value
+        try await task.value          // returns: no error comes out of an ordinary end
         XCTAssertEqual(counter.started, 2)
         XCTAssertEqual(counter.stopped, 2)
     }
@@ -130,8 +130,8 @@ final class RepeatOnLifecycleTests: XCTestCase {
     func testExitsWhenOuterTaskIsCancelled() async throws {
         let lifecycle = Lifecycle(initial: .resumed)
         let counter = Counter()
-        let task = Task<Void, Never> {
-            try? await lifecycle.repeatOnLifecycle(state: .started) { @MainActor in
+        let task = Task<Void, Error> {
+            try await lifecycle.repeatOnLifecycle(state: .started) { @MainActor in
                 defer { counter.stopped += 1 }
                 counter.started += 1
                 while true {
@@ -142,7 +142,7 @@ final class RepeatOnLifecycleTests: XCTestCase {
 
         try await waitUntil { counter.started >= 1 }
         task.cancel()
-        await task.value
+        try await task.value          // returns: no error comes out of an ordinary end
         XCTAssertEqual(counter.stopped, 1)
     }
 
@@ -315,4 +315,29 @@ final class CollectAsRetainedStateTests: XCTestCase {
         try insertRow(db, id: 0, name: "zero")
         try await waitUntil { state?.value == TestRow(id: 0, name: "zero") }
     }
+
+    /// Without a lifecycle of its own it follows the composition's; a query that fails leaves what was shown.
+    @MainActor
+    func testTheDefaultLifecycleAndAFailingQuery() async throws {
+        let db = try makeInMemoryDatabaseQueue()
+        try makeTable(db)
+        try insertRow(db, id: 1, name: "a")
+        let box = CompositionBox(), root = TestNode()
+        let good = compose(rootNode: root, applier: TestApplier(root)) {
+            CompositionLocalProvider(LocalLifecycle.provides(Lifecycle(initial: .resumed))) {
+                box.rowsState = collectAsRetainedStateWithLifecycle(query: SQLQuery<TestRow>(sql: "SELECT * FROM t"), in: db, scheduling: .immediate)
+            }
+        }
+        defer { good.dispose() }
+        try await waitUntil { box.rowsState?.value.map(\.id) == [1] }
+        let other = TestNode(), failing = CompositionBox()
+        let bad = compose(rootNode: other, applier: TestApplier(other)) {
+            failing.rowsState = collectAsRetainedStateWithLifecycle(query: SQLQuery<TestRow>(sql: "SELECT * FROM missing"), in: db,
+                                                                    initial: [TestRow(id: 7, name: "kept")], lifecycle: Lifecycle(initial: .resumed))
+        }
+        defer { bad.dispose() }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(failing.rowsState?.value.map(\.id), [7])
+    }
 }
+
