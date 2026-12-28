@@ -224,6 +224,13 @@ final class RuntimeCoreTests: XCTestCase {
 
     func testPlatformStoragePathRoles() throws {
         let app = "GRDBSqPathTests-\(UUID().uuidString)"
+        #if os(Android)
+        // What the host sets when an app starts; nothing here has started one.
+        let host = freshTempDirectory("android-folders").path
+        setenv("COMPOSE_DATABASE_DIR", host + "/" + app, 1)
+        setenv("COMPOSE_NOBACKUP_DIR", host + "/no_backup", 1)
+        defer { unsetenv("COMPOSE_DATABASE_DIR"); unsetenv("COMPOSE_NOBACKUP_DIR") }
+        #endif
         let user = try PlatformStoragePaths.databaseURL(
             appName: app, fileName: "user.sqlite", role: .user
         )
@@ -234,6 +241,9 @@ final class RuntimeCoreTests: XCTestCase {
             appName: app, fileName: "cache.sqlite", role: .cache
         )
         XCTAssertEqual(cache.lastPathComponent, "cache.sqlite")
+        #if os(Android)
+        XCTAssertTrue(cache.path.hasSuffix("/no_backup/cache.sqlite"), "left out of backups")
+        #endif
 
         let index = try PlatformStoragePaths.databaseURL(
             appName: app, fileName: "index.sqlite", role: .index
