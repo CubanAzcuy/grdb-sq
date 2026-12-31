@@ -11,3 +11,9 @@
 -Xfrontend
 -Xswiftc
 sqlite3
+# Devices with memory pages of 16 KB. The NDK links so by itself since r28. Here and not in Package.swift: SwiftPM takes no
+# version of a package that has flags of its own.
+-Xlinker
+-z
+-Xlinker
+max-page-size=16384

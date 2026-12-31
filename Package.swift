@@ -6,10 +6,6 @@ func library(_ repo: String) -> Package.Dependency {
     Context.environment["SWIFT_MULTIPLATFORM_LOCAL"].map { .package(path: "\($0)/\(repo)") } ?? .package(url: "https://github.com/CubanAzcuy/\(repo).git", branch: "main")
 }
 
-let androidLinkerSettings: [LinkerSetting] = [
-    .unsafeFlags(["-Xlinker", "-z", "-Xlinker", "max-page-size=16384"], .when(platforms: [.android])),
-]
-
 let package = Package(
     name: "grdb-sq",
     platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v17)],
@@ -52,8 +48,7 @@ let package = Package(
             dependencies: [
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .target(name: "CSQLite", condition: .when(platforms: [.android])),
-            ],
-            linkerSettings: androidLinkerSettings
+            ]
         ),
         // SwiftMultiplatformRuntime reactive bridge: Lifecycle.repeatOnLifecycle, LocalDatabaseReader/Writer,
         // collectAsRetainedStateWithLifecycle (GRDB ValueObservation + retain + Lifecycle).
@@ -63,8 +58,7 @@ let package = Package(
                 "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
-            ],
-            linkerSettings: androidLinkerSettings
+            ]
         ),
         // Optional: a pair of databases (what is kept, what can be loaded again), a queue of changes to send, a cache of what a server gave.
         .target(
@@ -73,8 +67,7 @@ let package = Package(
                 "GRDBSq",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform"),
-            ],
-            linkerSettings: androidLinkerSettings
+            ]
         ),
         // Host SQLite-backed .sq/.sqm parser, sqlite3_prepare_v2 validator, metadata inspector, Swift codegen.
         .target(
