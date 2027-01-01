@@ -29,9 +29,14 @@ This gives you `MediaQueries.search(section:)` and a struct for its rows. In a s
 ```swift
 @Composable
 func MediaList(db: DatabasePool) {
-    let rows = collectAsRetainedStateWithLifecycle(query: MediaQueries.search(section: "movies"), in: db)
+    let rows = collectAsRetainedStateWithLifecycle(
+        query: MediaQueries.search(section: "movies"),
+        in: db
+    )
     LazyColumn { list in
-        list.items(rows.value, key: { $0.id }) { row in Text(row.title) }
+        list.items(rows.value, key: { $0.id }) { row in
+            Text(row.title)
+        }
     }
 }
 ```
@@ -47,10 +52,16 @@ The screen updates when the table changes, and shows its last rows at once when 
 Add the products and the build plugin to the target that has the `.sq` files:
 
 ```swift
-.target(name: "AppData",
-        dependencies: [.product(name: "GRDBSq", package: "grdb-sq"),
-                       .product(name: "GRDBSqState", package: "grdb-sq")],
-        plugins: [.plugin(name: "SQLCodegenPlugin", package: "grdb-sq")])
+.target(
+    name: "AppData",
+    dependencies: [
+        .product(name: "GRDBSq", package: "grdb-sq"),
+        .product(name: "GRDBSqState", package: "grdb-sq"),
+    ],
+    plugins: [
+        .plugin(name: "SQLCodegenPlugin", package: "grdb-sq"),
+    ]
+)
 ```
 
 GRDB comes along by itself; you don't add its package. In files that open transactions or name GRDB's types, import it too:
@@ -59,9 +70,17 @@ GRDB comes along by itself; you don't add its package. In files that open transa
 import GRDB
 import GRDBSq
 
-let pool = try makeDatabasePool(at: PlatformStoragePaths.databaseURL(appName: "MyApp", fileName: "media.sqlite").path)
-try MigrationRunner.makeMigrator(migrations: GeneratedMigrations.all).migrate(pool)
-try await pool.write { db in try MediaQueries.touch(db, id: id) }
+let url = PlatformStoragePaths.databaseURL(
+    appName: "MyApp",
+    fileName: "media.sqlite"
+)
+let pool = try makeDatabasePool(at: url.path)
+try MigrationRunner
+    .makeMigrator(migrations: GeneratedMigrations.all)
+    .migrate(pool)
+try await pool.write { db in
+    try MediaQueries.touch(db, id: id)
+}
 ```
 
 GRDB has a `Row` and a `Column` of its own, as the UI does, so this package doesn't import it for you. Keep queries out of the files with your screens.
