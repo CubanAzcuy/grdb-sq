@@ -102,7 +102,7 @@ The database is an ordinary GRDB `DatabasePool`, so everything in [GRDB's guide]
 ## Platforms
 
 - **Android** has no SQLite for apps, so this package brings SQLite 3.55.0. `swift-multiplatform android` finds the compiler flags this needs by itself.
-- **Encryption** with SQLCipher is planned, not built: [docs/SQLCIPHER.md](docs/SQLCIPHER.md).
+- **Encryption** with SQLCipher is not built yet.
 
 ## Build and test
 
